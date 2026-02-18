@@ -1,0 +1,4 @@
+-keep class com.tanklockapp.data.model.** { *; }
+-keep class com.google.firebase.** { *; }
+-keepattributes *Annotation*
+-keepattributes Signature

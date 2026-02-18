@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/dashboardFragment">
+
+    <fragment
+        android:id="@+id/dashboardFragment"
+        android:name="com.tanklockapp.ui.dashboard.DashboardFragment"
+        android:label="Dashboard">
+        <action
+            android:id="@+id/action_dashboard_to_transaction"
+            app:destination="@id/transactionFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/transactionFragment"
+        android:name="com.tanklockapp.ui.transactions.TransactionFragment"
+        android:label="Transaction">
+        <argument
+            android:name="transactionType"
+            app:argType="string"
+            android:defaultValue="NEW_RECEIPT" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/locksFragment"
+        android:name="com.tanklockapp.ui.locks.LocksFragment"
+        android:label="Locks" />
+
+    <fragment
+        android:id="@+id/vehiclesFragment"
+        android:name="com.tanklockapp.ui.vehicles.VehiclesFragment"
+        android:label="Vehicles" />
+
+    <fragment
+        android:id="@+id/reportsFragment"
+        android:name="com.tanklockapp.ui.reports.ReportsFragment"
+        android:label="Reports" />
+
+</navigation>

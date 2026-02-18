@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "947033977531",
+    "project_id": "tanklockmanage",
+    "storage_bucket": "tanklockmanage.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:947033977531:android:94d50e330dff3463c72f9e",
+        "android_client_info": {
+          "package_name": "com.tanklockapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAtybDsxY76vrDpjVnYHGDt3RVAymt1JRE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tank Lock Manager</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_locks">Locks</string>
+    <string name="nav_vehicles">Vehicles</string>
+    <string name="nav_reports">Reports</string>
+    <string name="nav_transactions">Transactions</string>
+</resources>

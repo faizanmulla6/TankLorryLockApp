@@ -1,0 +1,27 @@
+package com.tanklockapp.data.model
+
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+
+data class AuditLog(
+    @DocumentId val id: String = "",
+    val timestamp: Timestamp = Timestamp.now(),
+    val userId: String = "",
+    val transactionType: TransactionType = TransactionType.NEW_RECEIPT,
+    val lockId: String = "",
+    val previousStatus: String = "",
+    val newStatus: String = "",
+    val previousLocation: String = "",
+    val newLocation: String = "",
+    val vehicleNumber: String? = null,
+    val notes: String = ""
+)
+
+enum class TransactionType(val displayName: String) {
+    NEW_RECEIPT("New Receipt"),
+    ISSUE_TO_VEHICLE("Issue to Tank Lorry"),
+    RETURN_GOOD("Return - Good Condition"),
+    DAMAGE_RECEIVE("Return - Damaged"),
+    SEND_TO_REPAIR("Send to Repair"),
+    STATUS_OVERRIDE("Status Override")
+}
