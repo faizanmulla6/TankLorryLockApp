@@ -3,90 +3,115 @@ package com.tanklockapp.utils
 import android.util.Log
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.WriteBatch
 import com.tanklockapp.data.model.LockStatus
 import kotlinx.coroutines.tasks.await
 
 object DatabaseSeeder {
 
     private const val TAG = "DatabaseSeeder"
-    private const val PREF_SEEDED = "db_seeded_v1"
 
-    /**
-     * Call once on app start. Checks if seeding has been done via Firestore flag.
-     * Uses batched writes (max 500 per batch) to insert all vehicles and locks.
-     */
     suspend fun seedIfNeeded(onProgress: (String) -> Unit = {}) {
         val db = FirebaseFirestore.getInstance()
 
-        // Check if already seeded
-        val flagDoc = db.collection("_meta").document("seed_flag").get().await()
-        if (flagDoc.exists() && flagDoc.getBoolean("seeded") == true) {
-            Log.d(TAG, "Database already seeded, skipping.")
-            return
+        onProgress("Checking database...")
+        Log.d(TAG, "=== SEED CHECK STARTED ===")
+
+        // Step 1: Check seed flag
+        try {
+            val flagDoc = db.collection("_meta")
+                .document("seed_flag")
+                .get()
+                .await()
+
+            Log.d(TAG, "Flag doc exists: ${flagDoc.exists()}")
+            Log.d(TAG, "Flag doc data: ${flagDoc.data}")
+
+            if (flagDoc.exists() && flagDoc.getBoolean("seeded") == true) {
+                Log.d(TAG, "Already seeded. Skipping.")
+                onProgress("Data already loaded.")
+                return
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not read seed flag: ${e.message}")
+            onProgress("⚠️ Firebase connection error: ${e.message}")
+            // Don't return — try seeding anyway
         }
 
-        onProgress("Seeding database with initial data...")
-        Log.d(TAG, "Starting database seed: ${SeedData.vehicles.size} vehicles")
+        Log.d(TAG, "Starting seed process...")
+        onProgress("Loading initial data to Firebase...")
 
-        try {
-            // Seed vehicles in batches of 400
-            val vehicleBatches = SeedData.vehicles.chunked(400)
-            vehicleBatches.forEachIndexed { batchIdx, chunk ->
-                val batch: WriteBatch = db.batch()
-                chunk.forEach { v ->
-                    val docRef = db.collection("vehicles").document()
-                    batch.set(docRef, mapOf(
+        // Step 2: Write vehicles ONE BY ONE (no batching) to isolate failures
+        var vehicleSuccess = 0
+        var vehicleFail = 0
+
+        SeedData.vehicles.forEach { v ->
+            try {
+                db.collection("vehicles")
+                    .add(mapOf(
                         "vehicleNumber" to v.vehicleNumber,
                         "assignedLocks" to v.assignedLocks,
-                        "createdAt" to Timestamp.now()
+                        "createdAt"     to Timestamp.now()
                     ))
+                    .await()
+                vehicleSuccess++
+                if (vehicleSuccess % 20 == 0) {
+                    onProgress("Vehicles: $vehicleSuccess/${SeedData.vehicles.size} saved...")
+                    Log.d(TAG, "Vehicles saved: $vehicleSuccess")
                 }
-                batch.commit().await()
-                onProgress("Vehicles batch ${batchIdx + 1}/${vehicleBatches.size} done")
+            } catch (e: Exception) {
+                vehicleFail++
+                Log.e(TAG, "Failed to save vehicle ${v.vehicleNumber}: ${e.message}")
             }
-
-            // Build all lock seeds from vehicle data
-            val lockSeeds = mutableListOf<Pair<String, String>>() // lockId to vehicleNumber
-            SeedData.vehicles.forEach { v ->
-                v.assignedLocks.forEach { lockId ->
-                    lockSeeds.add(Pair(lockId, v.vehicleNumber))
-                }
-            }
-
-            // Seed locks in batches of 400
-            val lockBatches = lockSeeds.chunked(400)
-            lockBatches.forEachIndexed { batchIdx, chunk ->
-                val batch: WriteBatch = db.batch()
-                chunk.forEach { (lockId, vehicleNumber) ->
-                    val docRef = db.collection("locks").document()
-                    batch.set(docRef, mapOf(
-                        "lockId" to lockId,
-                        "status" to LockStatus.ISSUED.name,
-                        "location" to vehicleNumber,
-                        "assignedVehicle" to vehicleNumber,
-                        "createdAt" to Timestamp.now(),
-                        "updatedAt" to Timestamp.now()
-                    ))
-                }
-                batch.commit().await()
-                onProgress("Locks batch ${batchIdx + 1}/${lockBatches.size} done")
-            }
-
-            // Mark as seeded
-            db.collection("_meta").document("seed_flag").set(mapOf(
-                "seeded" to true,
-                "seededAt" to Timestamp.now(),
-                "vehicleCount" to SeedData.vehicles.size,
-                "lockCount" to lockSeeds.size
-            )).await()
-
-            onProgress("✅ Database seeded: ${SeedData.vehicles.size} vehicles, ${lockSeeds.size} locks")
-            Log.d(TAG, "Seeding complete!")
-
-        } catch (e: Exception) {
-            Log.e(TAG, "Seeding failed: ${e.message}", e)
-            onProgress("❌ Seed error: ${e.message}")
         }
+
+        Log.d(TAG, "Vehicles done — success: $vehicleSuccess, failed: $vehicleFail")
+        onProgress("✅ $vehicleSuccess vehicles saved. Now loading locks...")
+
+        // Step 3: Write locks ONE BY ONE
+        var lockSuccess = 0
+        var lockFail = 0
+
+        SeedData.vehicles.forEach { v ->
+            v.assignedLocks.forEach { lockId ->
+                try {
+                    db.collection("locks")
+                        .add(mapOf(
+                            "lockId"          to lockId,
+                            "status"          to LockStatus.ISSUED.name,
+                            "location"        to v.vehicleNumber,
+                            "assignedVehicle" to v.vehicleNumber,
+                            "createdAt"       to Timestamp.now(),
+                            "updatedAt"       to Timestamp.now()
+                        ))
+                        .await()
+                    lockSuccess++
+                    if (lockSuccess % 40 == 0) {
+                        onProgress("Locks: $lockSuccess/382 saved...")
+                        Log.d(TAG, "Locks saved: $lockSuccess")
+                    }
+                } catch (e: Exception) {
+                    lockFail++
+                    Log.e(TAG, "Failed to save lock $lockId: ${e.message}")
+                }
+            }
+        }
+
+        Log.d(TAG, "Locks done — success: $lockSuccess, failed: $lockFail")
+
+        // Step 4: Mark as seeded
+        try {
+            db.collection("_meta").document("seed_flag").set(mapOf(
+                "seeded"       to true,
+                "seededAt"     to Timestamp.now(),
+                "vehicleCount" to vehicleSuccess,
+                "lockCount"    to lockSuccess
+            )).await()
+            Log.d(TAG, "Seed flag set successfully")
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not set seed flag: ${e.message}")
+        }
+
+        onProgress("✅ Done! $vehicleSuccess vehicles, $lockSuccess locks synced to Firebase.")
+        Log.d(TAG, "=== SEED COMPLETE ===")
     }
 }

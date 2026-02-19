@@ -34,25 +34,24 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun performLogin(username: String, password: String) {
-        binding.progressBar.visibility = View.VISIBLE
-        binding.btnLogin.isEnabled = false
-
         if (username == "admin" && password == "admin") {
+            binding.progressBar.visibility = View.VISIBLE
+            binding.btnLogin.isEnabled = false
+            binding.tvSeedStatus.text = "Connecting to Firebase..."
+
             SessionManager.isLoggedIn = true
             SessionManager.currentUserId = username
 
-            // Seed initial data if needed, then navigate
             lifecycleScope.launch {
-                try {
-                    DatabaseSeeder.seedIfNeeded { msg ->
-                        runOnUiThread { binding.tvSeedStatus.text = msg }
+                DatabaseSeeder.seedIfNeeded { message ->
+                    runOnUiThread {
+                        binding.tvSeedStatus.text = message
                     }
-                } catch (_: Exception) {}
+                }
                 navigateToDashboard()
             }
+
         } else {
-            binding.progressBar.visibility = View.GONE
-            binding.btnLogin.isEnabled = true
             binding.tilUsername.error = if (username != "admin") "Invalid username" else null
             binding.tilPassword.error = if (password != "admin") "Invalid password" else null
             toast("Invalid credentials")
