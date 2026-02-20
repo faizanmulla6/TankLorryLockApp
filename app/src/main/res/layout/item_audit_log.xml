@@ -4,9 +4,10 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="4dp"
+    android:layout_marginHorizontal="8dp"
+    android:layout_marginVertical="4dp"
     app:cardCornerRadius="10dp"
-    app:cardElevation="1dp">
+    app:cardElevation="2dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -15,16 +16,27 @@
         android:padding="12dp"
         android:gravity="center_vertical">
 
+        <!-- Left colour strip -->
+        <View
+            android:id="@+id/statusStrip"
+            android:layout_width="4dp"
+            android:layout_height="56dp"
+            android:layout_marginEnd="12dp"
+            android:background="@color/colorPrimary"/>
+
+        <!-- Main content -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical">
 
+            <!-- Row 1: Transaction type + timestamp -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
                 <TextView
                     android:id="@+id/tvTransaction"
@@ -33,7 +45,8 @@
                     android:layout_weight="1"
                     android:text="New Receipt"
                     android:textStyle="bold"
-                    android:textSize="13sp"/>
+                    android:textSize="13sp"
+                    android:textColor="@color/colorPrimary"/>
 
                 <TextView
                     android:id="@+id/tvTimestamp"
@@ -44,20 +57,24 @@
                     android:textColor="@color/textSecondary"/>
             </LinearLayout>
 
+            <!-- Row 2: Lock ID -->
             <TextView
                 android:id="@+id/tvLockId"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Lock: LOCK-001"
-                android:textSize="12sp"
+                android:text="🔒 IB0000005994"
+                android:textSize="13sp"
                 android:textColor="@color/textPrimary"
-                android:layout_marginTop="2dp"/>
+                android:textStyle="bold"
+                android:layout_marginTop="4dp"/>
 
+            <!-- Row 3: Status change + Vehicle -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:layout_marginTop="2dp">
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical">
 
                 <TextView
                     android:id="@+id/tvStatusChange"
@@ -74,8 +91,10 @@
                     android:layout_height="wrap_content"
                     android:text="Store"
                     android:textSize="11sp"
-                    android:textColor="@color/colorPrimary"/>
+                    android:textColor="@color/colorPrimary"
+                    android:textStyle="bold"/>
             </LinearLayout>
+
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
