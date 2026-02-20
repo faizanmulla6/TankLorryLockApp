@@ -66,6 +66,7 @@ class TransactionFragment : Fragment() {
             "RETURN" -> {
                 binding.tvTitle.text = "Return / Damage Receive"
                 binding.vehicleSection.visibility = View.GONE
+                binding.returnVehicleSection.visibility = View.VISIBLE   //
                 binding.returnConditionSection.visibility = View.VISIBLE
                 binding.btnScan.text = "Scan Lock Barcode"
             }
@@ -101,6 +102,7 @@ class TransactionFragment : Fragment() {
             vehicleList = vehicles.map { it.vehicleNumber }
             val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, vehicleList)
             (binding.actvVehicle as? AutoCompleteTextView)?.setAdapter(adapter)
+            binding.actvReturnVehicle.setAdapter(adapter)
         }
 
         viewModel.isLoading.observe(viewLifecycleOwner) {

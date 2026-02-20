@@ -53,4 +53,14 @@ class LocksViewModel : ViewModel() {
             _isLoading.value = false
         }
     }
+
+    fun deleteLock(lock: Lock) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            val r = repo.deleteLock(lock)
+            _message.value = if (r.isSuccess) "🗑 Lock deleted" else "❌ ${r.exceptionOrNull()?.message}"
+            if (r.isSuccess) loadLocks()
+            _isLoading.value = false
+        }
+    }
 }

@@ -194,6 +194,19 @@ class FirestoreRepository {
         return Result.success(Unit)
     }
 
+    suspend fun deleteLock(lock: Lock): Result<Unit> {
+        // If assigned to a vehicle, remove it first
+        if (lock.assignedVehicle != null) {
+            val vehicle = getVehicleByNumber(lock.assignedVehicle)
+            if (vehicle != null) {
+                val newLocks = vehicle.assignedLocks.toMutableList().also { it.remove(lock.lockId) }
+                vehiclesCol.document(vehicle.id).update("assignedLocks", newLocks).await()
+            }
+        }
+        locksCol.document(lock.id).delete().await()
+        return Result.success(Unit)
+    }
+
     // ---- VEHICLES ----
 
     suspend fun getAllVehicles(): List<Vehicle> {

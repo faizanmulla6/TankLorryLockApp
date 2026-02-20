@@ -11,9 +11,11 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
+        <!-- Header + Search (matches Locks section style) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:orientation="vertical"
             android:padding="16dp"
             android:paddingBottom="8dp">
 
@@ -23,7 +25,24 @@
                 android:text="Tank Lorries"
                 android:textColor="@color/colorPrimary"
                 android:textSize="22sp"
-                android:textStyle="bold"/>
+                android:textStyle="bold"
+                android:layout_marginBottom="12dp"/>
+
+            <!-- Search bar — same style as Locks -->
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Search Vehicle Number"
+                app:startIconDrawable="@drawable/ic_search">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etSearch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textCapCharacters"/>
+            </com.google.android.material.textfield.TextInputLayout>
+
         </LinearLayout>
 
         <ProgressBar

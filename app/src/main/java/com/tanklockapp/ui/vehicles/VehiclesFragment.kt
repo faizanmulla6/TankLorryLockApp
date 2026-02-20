@@ -1,5 +1,6 @@
 package com.tanklockapp.ui.vehicles
-
+import android.text.Editable
+import android.text.TextWatcher
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -45,6 +46,13 @@ class VehiclesFragment : Fragment() {
             viewModel.loadVehicles()
             binding.swipeRefresh.isRefreshing = false
         }
+        binding.etSearch.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) {
+                viewModel.search(s.toString())
+            }
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        })
 
         viewModel.vehicles.observe(viewLifecycleOwner) { vehicles ->
             adapter.submitList(vehicles)
@@ -57,8 +65,9 @@ class VehiclesFragment : Fragment() {
             msg?.let { requireContext().toast(it); viewModel.clearMessage() }
         }
 
-        viewModel.loadVehicles()
+//        viewModel.loadVehicles()
     }
+
 
     private fun showAddDialog() {
         val inputView = LayoutInflater.from(requireContext())

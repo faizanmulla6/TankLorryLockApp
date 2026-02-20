@@ -25,12 +25,14 @@ class VehiclesViewModel : ViewModel() {
     fun loadVehicles() {
         viewModelScope.launch {
             _isLoading.value = true
-            try { _vehicles.value = repo.getAllVehicles() }
+            try {
+                allVehicles = repo.getAllVehicles()   // ← ADD THIS LINE
+                _vehicles.value = allVehicles          // ← CHANGE from repo.getAllVehicles() to allVehicles
+            }
             catch (e: Exception) { _message.value = "Error: ${e.message}" }
             finally { _isLoading.value = false }
         }
     }
-
     fun addVehicle(vehicleNumber: String) {
         viewModelScope.launch {
             _isLoading.value = true
@@ -40,7 +42,12 @@ class VehiclesViewModel : ViewModel() {
             _isLoading.value = false
         }
     }
+    private var allVehicles = listOf<Vehicle>()
 
+    fun search(query: String) {
+        _vehicles.value = if (query.isEmpty()) allVehicles
+        else allVehicles.filter { it.vehicleNumber.contains(query, ignoreCase = true) }
+    }
     fun deleteVehicle(vehicleId: String) {
         viewModelScope.launch {
             _isLoading.value = true

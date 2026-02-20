@@ -12,7 +12,8 @@ import com.tanklockapp.data.model.LockStatus
 import com.tanklockapp.databinding.ItemLockBinding
 
 class LockAdapter(
-    private val onOverrideClick: (Lock) -> Unit
+    private val onOverrideClick: (Lock) -> Unit,
+    private val onDeleteClick: (Lock) -> Unit
 ) : ListAdapter<Lock, LockAdapter.ViewHolder>(DiffCallback()) {
 
     inner class ViewHolder(private val binding: ItemLockBinding) :
@@ -21,6 +22,7 @@ class LockAdapter(
         fun bind(lock: Lock) {
             binding.tvLockId.text = lock.lockId
             binding.tvStatus.text = lock.status.displayName
+            binding.btnDelete.setOnClickListener { onDeleteClick(lock) }
             binding.tvLocation.text = "📍 ${lock.location}"
 
             val (color, bgColor) = when (lock.status) {

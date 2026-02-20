@@ -43,9 +43,13 @@ class LocksFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        adapter = LockAdapter { lock -> showOverrideDialog(lock) }
+        adapter = LockAdapter(
+            onOverrideClick = { lock -> showOverrideDialog(lock) },
+            onDeleteClick   = { lock -> showDeleteDialog(lock) }
+        )
         binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerView.adapter = adapter
+
 
         setupObservers()
         setupSearch()
@@ -101,6 +105,17 @@ class LocksFragment : Fragment() {
                     LockStatus.ISSUED -> lock.location
                 }
                 viewModel.overrideStatus(lock.lockId, newStatus, newLocation)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showDeleteDialog(lock: Lock) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Delete Lock")
+            .setMessage("Are you sure you want to delete lock ${lock.lockId} from inventory?")
+            .setPositiveButton("Delete") { _, _ ->
+                viewModel.deleteLock(lock)
             }
             .setNegativeButton("Cancel", null)
             .show()
