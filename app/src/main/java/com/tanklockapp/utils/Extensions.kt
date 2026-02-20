@@ -12,8 +12,3 @@ fun View.snack(msg: String, duration: Int = Snackbar.LENGTH_SHORT) =
     Snackbar.make(this, msg, duration).show()
 
 fun View.snackLong(msg: String) = Snackbar.make(this, msg, Snackbar.LENGTH_LONG).show()
-
-object SessionManager {
-    var currentUserId: String = "admin"
-    var isLoggedIn: Boolean = false
-}
