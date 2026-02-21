@@ -39,16 +39,30 @@ class LocksViewModel : ViewModel() {
         }
     }
 
-    fun search(query: String) {
-        _locks.value = if (query.isEmpty()) allLocks
-        else allLocks.filter { it.lockId.contains(query, ignoreCase = true) }
+    /** Combined status + text filter — called by both chips and search */
+    fun filter(statusFilter: String, searchQuery: String = "") {
+        _locks.value = allLocks.filter { lock ->
+            val matchesStatus = statusFilter == "ALL" ||
+                    lock.status.name == statusFilter
+            val matchesSearch = searchQuery.isEmpty() ||
+                    lock.lockId.contains(searchQuery, ignoreCase = true)
+            matchesStatus && matchesSearch
+        }
     }
+
+    /** Backward-compatible search-only call */
+    fun search(query: String) = filter("ALL", query)
 
     fun overrideStatus(lockId: String, newStatus: LockStatus, newLocation: String) {
         viewModelScope.launch {
             _isLoading.value = true
-            val r = repo.overrideLockStatus(lockId, newStatus, newLocation, SessionManager.currentUserId)
-            _message.value = if (r.isSuccess) "✅ Status overridden successfully" else "❌ ${r.exceptionOrNull()?.message}"
+            val r = repo.overrideLockStatus(
+                lockId, newStatus, newLocation, SessionManager.currentUserId
+            )
+            _message.value = if (r.isSuccess)
+                "✅ Status updated to ${newStatus.displayName}"
+            else
+                "❌ ${r.exceptionOrNull()?.message}"
             if (r.isSuccess) loadLocks()
             _isLoading.value = false
         }
@@ -58,7 +72,7 @@ class LocksViewModel : ViewModel() {
         viewModelScope.launch {
             _isLoading.value = true
             val r = repo.deleteLock(lock)
-            _message.value = if (r.isSuccess) "🗑 Lock deleted" else "❌ ${r.exceptionOrNull()?.message}"
+            _message.value = if (r.isSuccess) "✅ Lock deleted" else "❌ ${r.exceptionOrNull()?.message}"
             if (r.isSuccess) loadLocks()
             _isLoading.value = false
         }

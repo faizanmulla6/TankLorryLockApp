@@ -1,7 +1,8 @@
 package com.tanklockapp.ui.vehicles
+
+import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
-import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -21,7 +22,11 @@ class VehiclesFragment : Fragment() {
     private val viewModel: VehiclesViewModel by viewModels()
     private lateinit var adapter: VehicleAdapter
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
         _binding = FragmentVehiclesBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -29,10 +34,15 @@ class VehiclesFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        // ── Adapter ───────────────────────────────────────────────
         adapter = VehicleAdapter { vehicle ->
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Delete Vehicle")
-                .setMessage("Delete ${vehicle.vehicleNumber}? Active lock assignments will be unaffected.")
+                .setMessage(
+                    "Delete '${vehicle.vehicleNumber}'?\n\n" +
+                    "Any lock assignments will remain in the system " +
+                    "but will no longer be linked to this vehicle."
+                )
                 .setPositiveButton("Delete") { _, _ -> viewModel.deleteVehicle(vehicle.id) }
                 .setNegativeButton("Cancel", null)
                 .show()
@@ -40,12 +50,26 @@ class VehiclesFragment : Fragment() {
         binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerView.adapter = adapter
 
+        setupSearch()
+        setupChips()
+        setupObservers()
+
+        // ── FAB ───────────────────────────────────────────────────
         binding.fabAdd.setOnClickListener { showAddDialog() }
 
+        // ── Swipe refresh ─────────────────────────────────────────
         binding.swipeRefresh.setOnRefreshListener {
+            binding.etSearch.text?.clear()
+            binding.chipAll.isChecked = true          // reset chip to All
             viewModel.loadVehicles()
             binding.swipeRefresh.isRefreshing = false
         }
+
+        viewModel.loadVehicles()
+    }
+
+    // ── Search ────────────────────────────────────────────────────
+    private fun setupSearch() {
         binding.etSearch.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) {
                 viewModel.search(s.toString())
@@ -53,22 +77,53 @@ class VehiclesFragment : Fragment() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
         })
+    }
 
+    // ── Chips ─────────────────────────────────────────────────────
+    private fun setupChips() {
+        binding.chipGroup.setOnCheckedStateChangeListener { _, _ ->
+            val filter = when (binding.chipGroup.checkedChipId) {
+                R.id.chipNoLock   -> 0
+                R.id.chipOneLock  -> 1
+                R.id.chipTwoLocks -> 2
+                else              -> null   // All
+            }
+            viewModel.filterByLockCount(filter)
+        }
+    }
+
+    // ── Observers ─────────────────────────────────────────────────
+    private fun setupObservers() {
+
+        // Update list + count label
         viewModel.vehicles.observe(viewLifecycleOwner) { vehicles ->
             adapter.submitList(vehicles)
-            binding.tvEmpty.visibility = if (vehicles.isEmpty()) View.VISIBLE else View.GONE
+            binding.tvCount.text =
+                "${vehicles.size} lorr${if (vehicles.size == 1) "y" else "ies"}"
+            binding.tvEmpty.visibility =
+                if (vehicles.isEmpty()) View.VISIBLE else View.GONE
+            binding.recyclerView.visibility =
+                if (vehicles.isEmpty()) View.GONE else View.VISIBLE
         }
-        viewModel.isLoading.observe(viewLifecycleOwner) {
-            binding.progressBar.visibility = if (it) View.VISIBLE else View.GONE
+
+        // Update chip badge numbers whenever full list reloads
+        viewModel.lockCounts.observe(viewLifecycleOwner) { counts ->
+            binding.chipAll.text      = "All (${counts.total})"
+            binding.chipNoLock.text   = "No Lock (${counts.noLock})"
+            binding.chipOneLock.text  = "1 Lock (${counts.oneLock})"
+            binding.chipTwoLocks.text = "2 Locks (${counts.twoLocks})"
         }
+
+        viewModel.isLoading.observe(viewLifecycleOwner) { loading ->
+            binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
+        }
+
         viewModel.message.observe(viewLifecycleOwner) { msg ->
             msg?.let { requireContext().toast(it); viewModel.clearMessage() }
         }
-
-//        viewModel.loadVehicles()
     }
 
-
+    // ── Add Vehicle Dialog ────────────────────────────────────────
     private fun showAddDialog() {
         val inputView = LayoutInflater.from(requireContext())
             .inflate(R.layout.dialog_add_vehicle, null)
@@ -80,7 +135,7 @@ class VehiclesFragment : Fragment() {
             .setPositiveButton("Add") { _, _ ->
                 val number = etVehicle.text.toString().trim()
                 if (number.isNotEmpty()) viewModel.addVehicle(number)
-                else requireContext().toast("Enter vehicle number")
+                else requireContext().toast("Please enter a vehicle number")
             }
             .setNegativeButton("Cancel", null)
             .show()

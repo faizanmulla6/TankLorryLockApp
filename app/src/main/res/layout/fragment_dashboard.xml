@@ -25,14 +25,18 @@
                 android:textColor="@color/colorPrimary"
                 android:textSize="24sp"
                 android:textStyle="bold"
+                android:gravity="center"
+                android:paddingTop="24dp"
                 android:layout_marginBottom="4dp"/>
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Tank Lock Inventory Overview"
+                android:text="Tanklorry EM Lock Inventory Overview"
                 android:textColor="@color/textSecondary"
                 android:textSize="13sp"
+                android:gravity="center"
+                android:paddingTop="10dp"
                 android:layout_marginBottom="16dp"/>
 
             <ProgressBar
@@ -44,11 +48,13 @@
 
             <!-- Stock Summary -->
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Stock Summary"
                 android:textSize="16sp"
                 android:textStyle="bold"
+                android:gravity="center"
+                android:paddingTop="10dp"
                 android:textColor="@color/textPrimary"
                 android:layout_marginBottom="8dp"/>
 

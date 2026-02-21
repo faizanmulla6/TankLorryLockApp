@@ -38,4 +38,9 @@
         android:name="com.tanklockapp.ui.reports.ReportsFragment"
         android:label="Reports" />
 
+    <fragment
+        android:id="@+id/bulkUploadFragment"
+        android:name="com.tanklockapp.ui.vehicles.BulkUploadFragment"
+        android:label="Bulk Upload"/>
+
 </navigation>

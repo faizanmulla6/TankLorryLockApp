@@ -4,21 +4,27 @@
     <item
         android:id="@+id/dashboardFragment"
         android:icon="@drawable/ic_dashboard"
-        android:title="@string/nav_dashboard" />
+        android:title="Dashboard"/>
 
     <item
         android:id="@+id/locksFragment"
         android:icon="@drawable/ic_lock"
-        android:title="@string/nav_locks" />
+        android:title="Locks"/>
 
     <item
         android:id="@+id/vehiclesFragment"
         android:icon="@drawable/ic_truck"
-        android:title="@string/nav_vehicles" />
+        android:title="Vehicles"/>
 
     <item
         android:id="@+id/reportsFragment"
         android:icon="@drawable/ic_report"
-        android:title="@string/nav_reports" />
+        android:title="Reports"/>
+
+    <!-- ADD THIS -->
+    <item
+        android:id="@+id/bulkUploadFragment"
+        android:icon="@drawable/ic_upload"
+        android:title="Bulk Upload"/>
 
 </menu>

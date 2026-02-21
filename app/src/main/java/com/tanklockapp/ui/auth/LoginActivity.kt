@@ -4,13 +4,11 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
 import com.tanklockapp.databinding.ActivityLoginBinding
 import com.tanklockapp.ui.dashboard.MainActivity
-import com.tanklockapp.utils.DatabaseSeeder
 import com.tanklockapp.utils.SessionManager
 import com.tanklockapp.utils.toast
-import kotlinx.coroutines.launch
+
 
 class LoginActivity : AppCompatActivity() {
 
@@ -34,24 +32,16 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun performLogin(username: String, password: String) {
-        if (username == "admin" && password == "admin") {
-            binding.progressBar.visibility = View.VISIBLE
-            binding.btnLogin.isEnabled = false
-            binding.tvSeedStatus.text = "Connecting to Firebase..."
+        binding.progressBar.visibility = View.VISIBLE
+        binding.btnLogin.isEnabled = false
 
+        if (username == "admin" && password == "admin") {
             SessionManager.isLoggedIn = true
             SessionManager.currentUserId = username
-
-            lifecycleScope.launch {
-                DatabaseSeeder.seedIfNeeded { message ->
-                    runOnUiThread {
-                        binding.tvSeedStatus.text = message
-                    }
-                }
-                navigateToDashboard()
-            }
-
+            navigateToDashboard()
         } else {
+            binding.progressBar.visibility = View.GONE
+            binding.btnLogin.isEnabled = true
             binding.tilUsername.error = if (username != "admin") "Invalid username" else null
             binding.tilPassword.error = if (password != "admin") "Invalid password" else null
             toast("Invalid credentials")
