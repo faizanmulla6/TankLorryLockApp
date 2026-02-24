@@ -13,14 +13,13 @@
 
         <TextView
             android:id="@+id/tvTitle"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Transaction"
             android:textColor="@color/colorPrimary"
             android:textSize="22sp"
             android:textStyle="bold"
-            android:gravity="center"
-            android:paddingTop="20dp"
+            android:paddingTop="12dp"
             android:layout_marginBottom="4dp"/>
 
         <TextView
@@ -38,19 +37,21 @@
             android:layout_gravity="center"
             android:visibility="gone"/>
 
-        <!-- Vehicle Section -->
+        <!-- ── Vehicle Section (Issue only) ── -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/vehicleSection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            app:cardCornerRadius="12dp"
-            android:visibility="gone">
+            android:visibility="gone"
+            app:cardCornerRadius="12dp">
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:padding="16dp">
+
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -59,27 +60,31 @@
                     android:textSize="15sp"
                     android:textColor="@color/textPrimary"
                     android:layout_marginBottom="8dp"/>
+
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="Search Vehicle Number">
+
                     <AutoCompleteTextView
                         android:id="@+id/actvVehicle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:completionThreshold="1"
                         android:inputType="textCapCharacters"/>
+
                 </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Scan Section -->
+        <!-- ── Scan Section ── -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
             app:cardCornerRadius="12dp">
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -100,8 +105,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="56dp"
                     android:text="📷 Scan Barcode"
-                    app:cornerRadius="12dp"
-                    android:layout_marginBottom="12dp"/>
+                    android:layout_marginBottom="12dp"
+                    app:cornerRadius="12dp"/>
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -123,12 +128,14 @@
                         android:layout_weight="1"
                         android:layout_marginEnd="8dp"
                         android:hint="Enter barcode">
+
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etManualBarcode"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:inputType="text"
                             android:imeOptions="actionDone"/>
+
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <com.google.android.material.button.MaterialButton
@@ -137,6 +144,7 @@
                         android:layout_height="56dp"
                         android:text="Add"
                         app:cornerRadius="12dp"/>
+
                 </LinearLayout>
 
                 <TextView
@@ -157,91 +165,114 @@
                     android:textSize="13sp"
                     android:padding="8dp"
                     android:background="@drawable/bg_scanned_list"/>
+
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-
-        <!-- Vehicle search for Return — shown only in RETURN flow -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/returnVehicleSection"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardCornerRadius="12dp"
-            android:visibility="gone">
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Vehicle (Optional — for reference)"
-                    android:textStyle="bold"
-                    android:textSize="15sp"
-                    android:textColor="@color/textPrimary"
-                    android:layout_marginBottom="8dp"/>
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:hint="Search Vehicle Number">
-                    <AutoCompleteTextView
-                        android:id="@+id/actvReturnVehicle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:completionThreshold="1"
-                        android:inputType="textCapCharacters"/>
-                </com.google.android.material.textfield.TextInputLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Return Condition -->
+        <!-- ── Return / Damage Condition Section ── -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/returnConditionSection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            app:cardCornerRadius="12dp"
-            android:visibility="gone">
+            android:visibility="gone"
+            app:cardCornerRadius="12dp">
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:padding="16dp">
+
+                <!-- ── Condition (required) ── -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="3. Lock Condition"
+                    android:text="3. Lock Condition *"
                     android:textStyle="bold"
                     android:textSize="15sp"
                     android:textColor="@color/textPrimary"
-                    android:layout_marginBottom="8dp"/>
+                    android:layout_marginBottom="10dp"/>
+
                 <RadioGroup
                     android:id="@+id/rgCondition"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:orientation="vertical">
+
                     <RadioButton
                         android:id="@+id/rbGood"
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="✅ Good"
-                        android:checked="true"
-                        android:textColor="@color/status_healthy"/>
+                        android:text="✅  Good"
+                        android:textSize="14sp"
+                        android:textColor="@color/status_healthy"
+                        android:layout_marginBottom="4dp"/>
+
                     <RadioButton
-                        android:id="@+id/rbDamaged"
-                        android:layout_width="0dp"
+                        android:id="@+id/rbFaulty"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="❌ Damaged"
-                        android:textColor="@color/status_faulty"/>
+                        android:text="🔴  Faulty"
+                        android:textSize="14sp"
+                        android:textColor="@color/status_faulty"
+                        android:layout_marginBottom="4dp"/>
+
+                    <RadioButton
+                        android:id="@+id/rbTerminalCut"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="✂️  Terminal Cut"
+                        android:textSize="14sp"
+                        android:layout_marginBottom="4dp"/>
+
+                    <RadioButton
+                        android:id="@+id/rbRoCut"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="✂️  RO Cut"
+                        android:textSize="14sp"/>
+
                 </RadioGroup>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/divider"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginBottom="14dp"/>
+
+                <!-- ── Remark (optional) ── -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="4. Remark  (optional)"
+                    android:textStyle="bold"
+                    android:textSize="15sp"
+                    android:textColor="@color/textPrimary"
+                    android:layout_marginBottom="8dp"/>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="Add a remark if any">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etRemark"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textMultiLine"
+                        android:minLines="2"
+                        android:maxLines="4"
+                        android:gravity="top|start"/>
+
+                </com.google.android.material.textfield.TextInputLayout>
+
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- ── Submit ── -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSubmit"
             android:layout_width="match_parent"

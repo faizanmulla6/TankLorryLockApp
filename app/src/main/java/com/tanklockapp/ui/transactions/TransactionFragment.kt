@@ -13,7 +13,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.tanklockapp.R
-import com.tanklockapp.data.model.TransactionType
+import com.tanklockapp.data.model.LockCondition
 import com.tanklockapp.databinding.FragmentTransactionBinding
 import com.tanklockapp.utils.toast
 
@@ -31,12 +31,16 @@ class TransactionFragment : Fragment() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val barcode = result.data?.getStringExtra(BarcodeScanActivity.RESULT_BARCODE) ?: return@registerForActivityResult
+            val barcode = result.data
+                ?.getStringExtra(BarcodeScanActivity.RESULT_BARCODE)
+                ?: return@registerForActivityResult
             handleScannedBarcode(barcode)
         }
     }
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
+    ): View {
         _binding = FragmentTransactionBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -49,32 +53,32 @@ class TransactionFragment : Fragment() {
         viewModel.loadVehicles()
     }
 
+    // ── UI setup per transaction type ─────────────────────────────
     private fun setupUI() {
         when (transactionType) {
             "NEW_RECEIPT" -> {
-                binding.tvTitle.text = "New Receipt"
-                binding.vehicleSection.visibility = View.GONE
+                binding.tvTitle.text                    = "New Receipt"
+                binding.vehicleSection.visibility       = View.GONE
                 binding.returnConditionSection.visibility = View.GONE
-                binding.btnScan.text = "Scan Lock Barcode"
+                binding.btnScan.text                    = "Scan Lock Barcode"
             }
             "ISSUE_TO_VEHICLE" -> {
-                binding.tvTitle.text = "Issue to Tank Lorry"
-                binding.vehicleSection.visibility = View.VISIBLE
+                binding.tvTitle.text                    = "Issue to Tank Lorry"
+                binding.vehicleSection.visibility       = View.VISIBLE
                 binding.returnConditionSection.visibility = View.GONE
-                binding.btnScan.text = "Scan Lock Barcode"
+                binding.btnScan.text                    = "Scan Lock Barcode"
             }
             "RETURN" -> {
-                binding.tvTitle.text = "Return / Damage Receive"
-                binding.vehicleSection.visibility = View.GONE
-                binding.returnVehicleSection.visibility = View.VISIBLE   //
+                binding.tvTitle.text                    = "Return / Damage Receive"
+                binding.vehicleSection.visibility       = View.GONE
                 binding.returnConditionSection.visibility = View.VISIBLE
-                binding.btnScan.text = "Scan Lock Barcode"
+                binding.btnScan.text                    = "Scan Lock Barcode"
             }
             "SEND_TO_REPAIR" -> {
-                binding.tvTitle.text = "Send to Repair"
-                binding.vehicleSection.visibility = View.GONE
+                binding.tvTitle.text                    = "Send to Repair"
+                binding.vehicleSection.visibility       = View.GONE
                 binding.returnConditionSection.visibility = View.GONE
-                binding.btnScan.text = "Scan Lock Barcode"
+                binding.btnScan.text                    = "Scan Lock Barcode"
             }
         }
 
@@ -92,22 +96,24 @@ class TransactionFragment : Fragment() {
             }
         }
 
-        binding.btnSubmit.setOnClickListener {
-            performTransaction()
-        }
+        binding.btnSubmit.setOnClickListener { performTransaction() }
     }
 
+    // ── Observers ─────────────────────────────────────────────────
     private fun setupObservers() {
         viewModel.vehicles.observe(viewLifecycleOwner) { vehicles ->
             vehicleList = vehicles.map { it.vehicleNumber }
-            val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, vehicleList)
+            val adapter = ArrayAdapter(
+                requireContext(),
+                android.R.layout.simple_dropdown_item_1line,
+                vehicleList
+            )
             (binding.actvVehicle as? AutoCompleteTextView)?.setAdapter(adapter)
-            binding.actvReturnVehicle.setAdapter(adapter)
         }
 
         viewModel.isLoading.observe(viewLifecycleOwner) {
             binding.progressBar.visibility = if (it) View.VISIBLE else View.GONE
-            binding.btnSubmit.isEnabled = !it
+            binding.btnSubmit.isEnabled    = !it
         }
 
         viewModel.message.observe(viewLifecycleOwner) { msg ->
@@ -117,9 +123,7 @@ class TransactionFragment : Fragment() {
                     .setMessage(it)
                     .setPositiveButton("OK") { _, _ ->
                         if (it.startsWith("✅")) {
-                            scannedLockIds.clear()
-                            updateScannedList()
-                            binding.actvVehicle.text?.clear()
+                            clearForm()
                         }
                     }
                     .show()
@@ -128,6 +132,7 @@ class TransactionFragment : Fragment() {
         }
     }
 
+    // ── Barcode handling ──────────────────────────────────────────
     private fun handleScannedBarcode(barcode: String) {
         if (scannedLockIds.contains(barcode)) {
             requireContext().toast("Lock '$barcode' already in list")
@@ -145,6 +150,7 @@ class TransactionFragment : Fragment() {
         }
     }
 
+    // ── Submit ────────────────────────────────────────────────────
     private fun performTransaction() {
         if (scannedLockIds.isEmpty()) {
             requireContext().toast("Please scan at least one lock")
@@ -153,17 +159,58 @@ class TransactionFragment : Fragment() {
 
         when (transactionType) {
             "NEW_RECEIPT" -> viewModel.newReceipt(scannedLockIds.toList())
+
             "ISSUE_TO_VEHICLE" -> {
                 val vehicle = binding.actvVehicle.text.toString().trim()
-                if (vehicle.isEmpty()) { requireContext().toast("Please select a vehicle"); return }
+                if (vehicle.isEmpty()) {
+                    requireContext().toast("Please select a vehicle")
+                    return
+                }
                 viewModel.issueToVehicle(scannedLockIds.toList(), vehicle)
             }
+
             "RETURN" -> {
-                val isDamaged = binding.rgCondition.checkedRadioButtonId == R.id.rbDamaged
-                viewModel.returnLock(scannedLockIds.toList(), isDamaged)
+                // ── Condition (required) ──────────────────────────
+                val condition = selectedCondition()
+                if (condition == null) {
+                    requireContext().toast("Please select a lock condition")
+                    return
+                }
+
+                // ── Optional fields ───────────────────────────────
+                val remark        = binding.etRemark.text.toString().trim()
+
+
+                viewModel.returnLock(
+                    lockIds       = scannedLockIds.toList(),
+                    condition     = condition,
+                    remark        = remark,
+                    removeVehicle = ""
+                )
             }
+
             "SEND_TO_REPAIR" -> viewModel.sendToRepair(scannedLockIds.toList())
         }
+    }
+
+    // Returns LockCondition.name of the selected radio button, null if none selected
+    private fun selectedCondition(): String? {
+        return when (binding.rgCondition.checkedRadioButtonId) {
+            R.id.rbGood         -> LockCondition.GOOD.name
+            R.id.rbFaulty       -> LockCondition.FAULTY.name
+            R.id.rbTerminalCut  -> LockCondition.TERMINAL_CUT.name
+            R.id.rbRoCut        -> LockCondition.RO_CUT.name
+            else                -> null
+        }
+    }
+
+    // ── Clear form after success ──────────────────────────────────
+    private fun clearForm() {
+        scannedLockIds.clear()
+        updateScannedList()
+        binding.actvVehicle.text?.clear()
+        binding.rgCondition.clearCheck()
+        binding.etRemark.text?.clear()
     }
 
     override fun onDestroyView() {

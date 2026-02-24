@@ -92,19 +92,30 @@ class FirestoreRepository {
         return Result.success(Unit)
     }
 
-    suspend fun returnLock(lockId: String, isDamaged: Boolean, userId: String): Result<Unit> {
+    suspend fun returnLock(
+        lockId: String,
+        condition: String,          // LockCondition.name: GOOD | FAULTY | TERMINAL_CUT | RO_CUT
+        remark: String,             // free text remark
+        removeVehicle: String,      // optional vehicle reference entered by user
+        userId: String
+    ): Result<Unit> {
         val lock = getLockByBarcode(lockId)
             ?: return Result.failure(Exception("Lock '$lockId' not found."))
 
-        val newStatus  = if (isDamaged) LockStatus.FAULTY else LockStatus.HEALTHY
-        val transType  = if (isDamaged) TransactionType.DAMAGE_RECEIVE else TransactionType.RETURN_GOOD
+        // GOOD → HEALTHY, anything else → FAULTY
+        val newStatus = if (condition == "GOOD") LockStatus.HEALTHY else LockStatus.FAULTY
+        val transType = if (condition == "GOOD") TransactionType.RETURN_GOOD
+        else                     TransactionType.DAMAGE_RECEIVE
 
+        // Remove from whichever vehicle currently holds it
         if (lock.assignedVehicle != null) {
             val vehicle = getVehicleByNumber(lock.assignedVehicle)
             if (vehicle != null) {
                 vehiclesCol.document(vehicle.id)
-                    .update("assignedLocks", vehicle.assignedLocks.toMutableList().also { it.remove(lockId) })
-                    .await()
+                    .update(
+                        "assignedLocks",
+                        vehicle.assignedLocks.toMutableList().also { it.remove(lockId) }
+                    ).await()
             }
         }
 
@@ -116,14 +127,17 @@ class FirestoreRepository {
         )).await()
 
         addAuditLog(AuditLog(
-            userId          = userId,
-            transactionType = transType,
-            lockId          = lockId,
-            previousStatus  = lock.status.name,
-            newStatus       = newStatus.name,
+            userId           = userId,
+            transactionType  = transType,
+            lockId           = lockId,
+            previousStatus   = lock.status.name,
+            newStatus        = newStatus.name,
             previousLocation = lock.location,
-            newLocation     = "Store",
-            vehicleNumber   = lock.assignedVehicle
+            newLocation      = "Store",
+            vehicleNumber    = lock.assignedVehicle,
+            returnCondition  = condition,
+            remark           = remark,
+            removeVehicle    = removeVehicle
         ))
         return Result.success(Unit)
     }
@@ -131,13 +145,15 @@ class FirestoreRepository {
     suspend fun sendToRepair(lockId: String, userId: String): Result<Unit> {
         val lock = getLockByBarcode(lockId)
             ?: return Result.failure(Exception("Lock '$lockId' not found."))
+
         if (lock.status != LockStatus.FAULTY)
-            return Result.failure(Exception("Only Faulty locks can be sent to repair. Status: ${lock.status.displayName}"))
+            return Result.failure(Exception("Lock '$lockId' is not Faulty. Status: ${lock.status.displayName}"))
 
         locksCol.document(lock.id).update(mapOf(
-            "status"    to LockStatus.REPAIR.name,
-            "location"  to "Vendor",
-            "updatedAt" to Timestamp.now()
+            "status"          to LockStatus.REPAIR.name,
+            "location"        to "Vendor",
+            "assignedVehicle" to null,
+            "updatedAt"       to Timestamp.now()
         )).await()
 
         addAuditLog(AuditLog(
