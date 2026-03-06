@@ -123,6 +123,13 @@
                     android:text="🟣 Repair"
                     style="@style/Widget.MaterialComponents.Chip.Filter"/>
 
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipLost"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="⚪ Lost"
+                    style="@style/Widget.MaterialComponents.Chip.Filter"/>
+
             </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
 

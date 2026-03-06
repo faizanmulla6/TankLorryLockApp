@@ -61,29 +61,20 @@ class TransactionViewModel : ViewModel() {
         }
     }
 
-    // ── Updated returnLock — takes condition, remark, removeVehicle ──────────
-    fun returnLock(
-        lockIds: List<String>,
-        condition: String,       // LockCondition.name
-        remark: String,
-        removeVehicle: String
-    ) {
+    fun returnLock(lockIds: List<String>, condition: String, remark: String) {
         viewModelScope.launch {
             _isLoading.value = true
             val results = StringBuilder()
             lockIds.forEach { lockId ->
                 val r = repo.returnLock(
-                    lockId        = lockId,
-                    condition     = condition,
-                    remark        = remark,
-                    removeVehicle = removeVehicle,
-                    userId        = SessionManager.currentUserId
+                    lockId    = lockId,
+                    condition = condition,
+                    remark    = remark,
+                    userId    = SessionManager.currentUserId
                 )
                 results.appendLine(
-                    if (r.isSuccess)
-                        "✅ $lockId returned ($condition)"
-                    else
-                        "❌ $lockId: ${r.exceptionOrNull()?.message}"
+                    if (r.isSuccess) "✅ $lockId — $condition"
+                    else "❌ $lockId: ${r.exceptionOrNull()?.message}"
                 )
             }
             _message.value = results.toString().trim()

@@ -53,32 +53,27 @@ class TransactionFragment : Fragment() {
         viewModel.loadVehicles()
     }
 
-    // ── UI setup per transaction type ─────────────────────────────
     private fun setupUI() {
         when (transactionType) {
             "NEW_RECEIPT" -> {
-                binding.tvTitle.text                    = "New Receipt"
-                binding.vehicleSection.visibility       = View.GONE
+                binding.tvTitle.text = "New Receipt"
+                binding.vehicleSection.visibility = View.GONE
                 binding.returnConditionSection.visibility = View.GONE
-                binding.btnScan.text                    = "Scan Lock Barcode"
             }
             "ISSUE_TO_VEHICLE" -> {
-                binding.tvTitle.text                    = "Issue to Tank Lorry"
-                binding.vehicleSection.visibility       = View.VISIBLE
+                binding.tvTitle.text = "Issue to Tank Lorry"
+                binding.vehicleSection.visibility = View.VISIBLE
                 binding.returnConditionSection.visibility = View.GONE
-                binding.btnScan.text                    = "Scan Lock Barcode"
             }
             "RETURN" -> {
-                binding.tvTitle.text                    = "Return / Damage Receive"
-                binding.vehicleSection.visibility       = View.GONE
+                binding.tvTitle.text = "Return / Damage Receive"
+                binding.vehicleSection.visibility = View.GONE
                 binding.returnConditionSection.visibility = View.VISIBLE
-                binding.btnScan.text                    = "Scan Lock Barcode"
             }
             "SEND_TO_REPAIR" -> {
-                binding.tvTitle.text                    = "Send to Repair"
-                binding.vehicleSection.visibility       = View.GONE
+                binding.tvTitle.text = "Send to Repair"
+                binding.vehicleSection.visibility = View.GONE
                 binding.returnConditionSection.visibility = View.GONE
-                binding.btnScan.text                    = "Scan Lock Barcode"
             }
         }
 
@@ -99,7 +94,6 @@ class TransactionFragment : Fragment() {
         binding.btnSubmit.setOnClickListener { performTransaction() }
     }
 
-    // ── Observers ─────────────────────────────────────────────────
     private fun setupObservers() {
         viewModel.vehicles.observe(viewLifecycleOwner) { vehicles ->
             vehicleList = vehicles.map { it.vehicleNumber }
@@ -113,18 +107,16 @@ class TransactionFragment : Fragment() {
 
         viewModel.isLoading.observe(viewLifecycleOwner) {
             binding.progressBar.visibility = if (it) View.VISIBLE else View.GONE
-            binding.btnSubmit.isEnabled    = !it
+            binding.btnSubmit.isEnabled = !it
         }
 
         viewModel.message.observe(viewLifecycleOwner) { msg ->
             msg?.let {
                 MaterialAlertDialogBuilder(requireContext())
-                    .setTitle(if (it.startsWith("✅")) "Success" else "Error")
+                    .setTitle(if (it.startsWith("✅")) "Success" else "Result")
                     .setMessage(it)
                     .setPositiveButton("OK") { _, _ ->
-                        if (it.startsWith("✅")) {
-                            clearForm()
-                        }
+                        if (it.contains("✅")) clearForm()
                     }
                     .show()
                 viewModel.clearMessage()
@@ -132,7 +124,6 @@ class TransactionFragment : Fragment() {
         }
     }
 
-    // ── Barcode handling ──────────────────────────────────────────
     private fun handleScannedBarcode(barcode: String) {
         if (scannedLockIds.contains(barcode)) {
             requireContext().toast("Lock '$barcode' already in list")
@@ -150,7 +141,6 @@ class TransactionFragment : Fragment() {
         }
     }
 
-    // ── Submit ────────────────────────────────────────────────────
     private fun performTransaction() {
         if (scannedLockIds.isEmpty()) {
             requireContext().toast("Please scan at least one lock")
@@ -163,48 +153,55 @@ class TransactionFragment : Fragment() {
             "ISSUE_TO_VEHICLE" -> {
                 val vehicle = binding.actvVehicle.text.toString().trim()
                 if (vehicle.isEmpty()) {
-                    requireContext().toast("Please select a vehicle")
-                    return
+                    requireContext().toast("Please select a vehicle"); return
                 }
                 viewModel.issueToVehicle(scannedLockIds.toList(), vehicle)
             }
 
             "RETURN" -> {
-                // ── Condition (required) ──────────────────────────
                 val condition = selectedCondition()
                 if (condition == null) {
-                    requireContext().toast("Please select a lock condition")
-                    return
+                    requireContext().toast("Please select a lock condition"); return
                 }
-
-                // ── Optional fields ───────────────────────────────
-                val remark        = binding.etRemark.text.toString().trim()
-
-
-                viewModel.returnLock(
-                    lockIds       = scannedLockIds.toList(),
-                    condition     = condition,
-                    remark        = remark,
-                    removeVehicle = ""
-                )
+                // Warn before confirming Lost
+                if (condition == LockCondition.LOST.name) {
+                    MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("⚠️ Mark as Lost / Missing?")
+                        .setMessage("This will mark the lock(s) as LOST. This action is logged and cannot be undone without a manual override. Proceed?")
+                        .setPositiveButton("Yes, Mark Lost") { _, _ ->
+                            submitReturn(condition)
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                } else {
+                    submitReturn(condition)
+                }
             }
 
             "SEND_TO_REPAIR" -> viewModel.sendToRepair(scannedLockIds.toList())
         }
     }
 
-    // Returns LockCondition.name of the selected radio button, null if none selected
+    private fun submitReturn(condition: String) {
+        val remark = binding.etRemark.text.toString().trim()
+        viewModel.returnLock(
+            lockIds   = scannedLockIds.toList(),
+            condition = condition,
+            remark    = remark
+        )
+    }
+
     private fun selectedCondition(): String? {
         return when (binding.rgCondition.checkedRadioButtonId) {
-            R.id.rbGood         -> LockCondition.GOOD.name
-            R.id.rbFaulty       -> LockCondition.FAULTY.name
-            R.id.rbTerminalCut  -> LockCondition.TERMINAL_CUT.name
-            R.id.rbRoCut        -> LockCondition.RO_CUT.name
-            else                -> null
+            R.id.rbGood        -> LockCondition.GOOD.name
+            R.id.rbFaulty      -> LockCondition.FAULTY.name
+            R.id.rbTerminalCut -> LockCondition.TERMINAL_CUT.name
+            R.id.rbRoCut       -> LockCondition.RO_CUT.name
+            R.id.rbLost        -> LockCondition.LOST.name
+            else               -> null
         }
     }
 
-    // ── Clear form after success ──────────────────────────────────
     private fun clearForm() {
         scannedLockIds.clear()
         updateScannedList()

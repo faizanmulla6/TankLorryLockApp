@@ -6,225 +6,161 @@
     android:orientation="vertical"
     android:background="@color/background">
 
-    <!-- Scrollable header controls -->
-    <ScrollView
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:paddingBottom="8dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Audit Logs &amp; Reports"
+            android:textColor="@color/colorPrimary"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:paddingTop="12dp"
+            android:layout_marginBottom="12dp"/>
+
+        <RadioGroup
+            android:id="@+id/rgFilter"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="8dp">
+
+            <RadioButton
+                android:id="@+id/rbToday"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Today"
+                android:textSize="12sp"
+                android:checked="true"/>
+
+            <RadioButton
+                android:id="@+id/rbCustomDate"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.2"
+                android:text="📅 Date"
+                android:textSize="12sp"/>
+
+            <RadioButton
+                android:id="@+id/rbAll"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="All Logs"
+                android:textSize="12sp"/>
+
+            <RadioButton
+                android:id="@+id/rbTL"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="🚛 TL"
+                android:textSize="12sp"/>
+
+        </RadioGroup>
+
+        <TextView
+            android:id="@+id/tvSelectedDate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="13sp"
+            android:textColor="@color/colorPrimary"
+            android:textStyle="bold"
+            android:layout_marginBottom="8dp"
+            android:visibility="gone"
+            android:text="Selected: None"/>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/tilVehicleSearch"
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:hint="Enter Tank Lorry number"
+            android:visibility="gone"
+            app:startIconDrawable="@android:drawable/ic_menu_search">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etVehicleSearch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textCapCharacters"
+                android:maxLines="1"
+                android:imeOptions="actionSearch"/>
+
+        </com.google.android.material.textfield.TextInputLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="horizontal"
+            android:layout_marginBottom="6dp">
 
-            <!-- ── Top header ── -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp"
-                android:paddingBottom="4dp">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnGeneratePdf"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:text="📄 PDF"
+                android:textSize="13sp"
+                app:cornerRadius="12dp" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Audit Logs &amp; Reports"
-                    android:textColor="@color/colorPrimary"
-                    android:textSize="22sp"
-                    android:textStyle="bold"
-                    android:gravity="center"
-                    android:paddingTop="20dp"
-                    android:layout_marginBottom="12dp"/>
-
-                <!-- ── Date Picker Card ── -->
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="10dp"
-                    app:cardCornerRadius="10dp"
-                    app:cardElevation="2dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="12dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Select Date"
-                            android:textStyle="bold"
-                            android:textSize="13sp"
-                            android:textColor="@color/textPrimary"
-                            android:layout_marginBottom="8dp"/>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnPickDate"
-                                android:layout_width="0dp"
-                                android:layout_height="48dp"
-                                android:layout_weight="1"
-                                android:layout_marginEnd="8dp"
-                                android:text="📅  Today"
-                                android:textSize="13sp"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                                app:cornerRadius="10dp"/>
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnClearDate"
-                                android:layout_width="wrap_content"
-                                android:layout_height="48dp"
-                                android:text="Clear"
-                                android:textSize="12sp"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                                app:cornerRadius="10dp"/>
-
-                        </LinearLayout>
-
-                        <TextView
-                            android:id="@+id/tvSelectedDate"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text=""
-                            android:textSize="11sp"
-                            android:textColor="@color/colorPrimary"
-                            android:layout_marginTop="4dp"/>
-
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!-- ── Today / All Radio ── -->
-                <RadioGroup
-                    android:id="@+id/rgFilter"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:layout_marginBottom="8dp">
-
-                    <RadioButton
-                        android:id="@+id/rbToday"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Today"
-                        android:checked="true"/>
-
-                    <RadioButton
-                        android:id="@+id/rbAll"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="All Logs"/>
-
-                </RadioGroup>
-
-                <!-- ── Transaction Type Filter Chips ── -->
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:scrollbars="none"
-                    android:layout_marginBottom="10dp">
-
-                    <com.google.android.material.chip.ChipGroup
-                        android:id="@+id/chipGroupType"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        app:singleSelection="true"
-                        app:selectionRequired="true">
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipTxAll"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="All"
-                            android:checked="true"
-                            style="@style/Widget.MaterialComponents.Chip.Filter"/>
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipTxReceipt"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="📥 New Receipt"
-                            style="@style/Widget.MaterialComponents.Chip.Filter"/>
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipTxIssue"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="🚛 Issued"
-                            style="@style/Widget.MaterialComponents.Chip.Filter"/>
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipTxReturn"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="↩️ Returned"
-                            style="@style/Widget.MaterialComponents.Chip.Filter"/>
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipTxDamage"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="❌ Damaged"
-                            style="@style/Widget.MaterialComponents.Chip.Filter"/>
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipTxRepair"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="🔧 Repair Sent"
-                            style="@style/Widget.MaterialComponents.Chip.Filter"/>
-
-                    </com.google.android.material.chip.ChipGroup>
-                </HorizontalScrollView>
-
-                <!-- ── Generate PDF Button ── -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnGeneratePdf"
-                    android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:text="📄  Generate PDF for Selected Date"
-                    android:textSize="13sp"
-                    app:cornerRadius="12dp"
-                    android:layout_marginBottom="4dp"/>
-
-            </LinearLayout>
-
-            <!-- ── Progress + Empty ── -->
-            <ProgressBar
-                android:id="@+id/progressBar"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:layout_marginTop="8dp"
-                android:visibility="gone"/>
-
-            <TextView
-                android:id="@+id/tvEmpty"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="No transactions found."
-                android:textColor="@color/textSecondary"
-                android:gravity="center"
-                android:padding="24dp"
-                android:visibility="gone"/>
-
-            <!-- ── Log List ── -->
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/recyclerView"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:padding="8dp"
-                android:clipToPadding="false"
-                android:nestedScrollingEnabled="false"/>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnExportCsv"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:text="📊 CSV"
+                android:textSize="13sp"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                app:cornerRadius="12dp"/>
 
         </LinearLayout>
-    </ScrollView>
+
+        <TextView
+            android:id="@+id/tvLogCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Showing: 0 records"
+            android:textSize="12sp"
+            android:textColor="@color/textSecondary"/>
+
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <ProgressBar
+            android:id="@+id/progressBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:visibility="gone"/>
+
+        <TextView
+            android:id="@+id/tvEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="No logs found"
+            android:textColor="@color/textSecondary"
+            android:gravity="center"
+            android:padding="32dp"
+            android:visibility="gone"/>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="8dp"
+            android:clipToPadding="false"/>
+    </FrameLayout>
 
 </LinearLayout>

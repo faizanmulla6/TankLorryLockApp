@@ -6,6 +6,7 @@ import com.itextpdf.kernel.colors.DeviceRgb
 import com.itextpdf.kernel.pdf.PdfDocument
 import com.itextpdf.kernel.pdf.PdfWriter
 import com.itextpdf.layout.Document
+import com.itextpdf.layout.borders.Border
 import com.itextpdf.layout.element.*
 import com.itextpdf.layout.properties.TextAlignment
 import com.itextpdf.layout.properties.UnitValue
@@ -49,18 +50,13 @@ object PdfReportGenerator {
         // ── PAGE HEADER ──────────────────────────────────────────
         document.add(
             Paragraph("TANK LORRY LOCK MANAGEMENT SYSTEM")
-                .setFontSize(17f).setBold()
+                .setFontSize(15f).setBold()
                 .setFontColor(colorPrimary)
                 .setTextAlignment(TextAlignment.CENTER)
         )
         document.add(
             Paragraph("Daily Transaction Report  —  $dateLabel")
                 .setFontSize(12f).setFontColor(colorGray)
-                .setTextAlignment(TextAlignment.CENTER)
-        )
-        document.add(
-            Paragraph("Generated: $genTime")
-                .setFontSize(8f).setFontColor(colorGray)
                 .setTextAlignment(TextAlignment.CENTER)
         )
         document.add(Paragraph(" "))
@@ -76,11 +72,11 @@ object PdfReportGenerator {
 
         val execTable = Table(UnitValue.createPercentArray(floatArrayOf(20f, 20f, 20f, 20f, 20f)))
             .setWidth(UnitValue.createPercentValue(100f))
-        execTable.addCell(kpiCell("📥 Receipts",    receipts.toString(),          colorGreen))
-        execTable.addCell(kpiCell("🚛 Issued",      issues.toString(),            colorPrimary))
-        execTable.addCell(kpiCell("↩️ Returned",    returned.toString(),          colorAmber))
-        execTable.addCell(kpiCell("❌ Damaged",     damages.toString(),           colorRed))
-        execTable.addCell(kpiCell("🔧 Sent Repair", repairs.toString(),           colorPurple))
+        execTable.addCell(kpiCell("📥 Receipts",    receipts.toString(), colorGreen))
+        execTable.addCell(kpiCell("🚛 Issued",      issues.toString(),   colorPrimary))
+        execTable.addCell(kpiCell("↩️ Returned",    returned.toString(), colorAmber))
+        execTable.addCell(kpiCell("❌ Damaged",     damages.toString(),  colorRed))
+        execTable.addCell(kpiCell("🔧 Sent Repair", repairs.toString(),  colorPurple))
         document.add(execTable)
         document.add(Paragraph(" "))
 
@@ -200,6 +196,33 @@ object PdfReportGenerator {
                 .setFontSize(8f).setFontColor(colorGray)
                 .setTextAlignment(TextAlignment.CENTER)
         )
+
+        // ── OFFICER SIGNATURE — bottom right ─────────────────────
+        document.add(Paragraph(" "))
+        document.add(Paragraph(" "))
+
+        val signTable = Table(UnitValue.createPercentArray(floatArrayOf(50f, 50f)))
+            .setWidth(UnitValue.createPercentValue(100f))
+            .setBorder(Border.NO_BORDER)
+
+        signTable.addCell(Cell().setBorder(Border.NO_BORDER))   // left spacer
+
+        signTable.addCell(
+            Cell().setBorder(Border.NO_BORDER)
+                .add(
+                    Paragraph("\n\n________________________________")
+                        .setFontSize(10f)
+                        .setTextAlignment(TextAlignment.RIGHT)
+                )
+                .add(
+                    Paragraph("Officer Signature")
+                        .setFontSize(9f).setBold()
+                        .setFontColor(colorGray)
+                        .setTextAlignment(TextAlignment.RIGHT)
+                )
+        )
+
+        document.add(signTable)
 
         document.close()
         return file

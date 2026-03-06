@@ -30,6 +30,7 @@ class LockAdapter(
                 LockStatus.ISSUED  -> Pair(R.color.status_issued, R.color.status_issued_bg)
                 LockStatus.FAULTY  -> Pair(R.color.status_faulty, R.color.status_faulty_bg)
                 LockStatus.REPAIR  -> Pair(R.color.status_repair, R.color.status_repair_bg)
+                LockStatus.LOST    -> Pair(R.color.status_lost, R.color.status_lost_bg)
             }
 
             binding.tvStatus.setTextColor(ContextCompat.getColor(binding.root.context, color))

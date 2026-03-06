@@ -22,5 +22,9 @@
 
     <color name="status_repair">#6A1B9A</color>
     <color name="status_repair_bg">#F3E5F5</color>
+
+    <color name="status_lost">#424242</color>
+    <color name="status_lost_bg">#EEEEEE</color>
+
     <color name="divider">#E0E0E0</color>
 </resources>

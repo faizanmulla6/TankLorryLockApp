@@ -16,25 +16,27 @@ data class AuditLog(
     val vehicleNumber: String? = null,
     val notes: String = "",
 
-    // Return / Damage specific fields
-    val returnCondition: String = "",   // GOOD | FAULTY | TERMINAL_CUT | RO_CUT
-    val remark: String = "",            // free text remark
-    val removeVehicle: String = ""      // optional vehicle reference
+    // Return / Damage / Lost specific fields
+    val returnCondition: String = "",   // LockCondition.name
+    val remark: String = "",
+    val removeVehicle: String = ""
 )
 
 enum class TransactionType(val displayName: String) {
     NEW_RECEIPT("New Receipt"),
     ISSUE_TO_VEHICLE("Issue to Tank Lorry"),
-    RETURN_GOOD("Return - Good Condition"),
+    RETURN_GOOD("Return - Good"),
     DAMAGE_RECEIVE("Return - Damaged"),
+    LOCK_LOST("Lock Lost / Missing"),
     SEND_TO_REPAIR("Send to Repair"),
     STATUS_OVERRIDE("Status Override")
 }
 
-// Condition options for Return / Damage screen
+// Condition options used in Return / Damage screen
 enum class LockCondition(val displayName: String) {
     GOOD("Good"),
     FAULTY("Faulty"),
     TERMINAL_CUT("Terminal Cut"),
-    RO_CUT("RO Cut")
+    RO_CUT("RO Cut"),
+    LOST("Lost / Missing")
 }

@@ -7,26 +7,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tanklockapp.data.model.AuditLog
 import com.tanklockapp.data.repository.FirestoreRepository
+import com.tanklockapp.utils.CsvExporter
 import com.tanklockapp.utils.PdfReportGenerator
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.Calendar
 import java.util.Date
 
 class ReportsViewModel : ViewModel() {
 
     private val repo = FirestoreRepository()
 
-    // Full unfiltered list from Firestore
-    private var allLogs = listOf<AuditLog>()
-
-    // Currently selected date (null = today)
-    private var selectedDate: Date? = null
-
-    // Current transaction type filter
-    private var currentTypeFilter = "ALL"
-
-    // ── LiveData ─────────────────────────────────────────────────
     private val _logs = MutableLiveData<List<AuditLog>>()
     val logs: LiveData<List<AuditLog>> = _logs
 
@@ -41,101 +31,99 @@ class ReportsViewModel : ViewModel() {
     val pdfFile: LiveData<File?> = _pdfFile
     fun clearPdf() { _pdfFile.value = null }
 
-    // ── Date Selection ───────────────────────────────────────────
-    fun setSelectedDate(date: Date) {
-        selectedDate = date
-        loadLogsForDate(date)
-    }
+    private val _shareFile = MutableLiveData<File?>()
+    val shareFile: LiveData<File?> = _shareFile
+    fun clearShareFile() { _shareFile.value = null }
 
-    fun clearDateFilter() {
-        selectedDate = null
-        loadTodayLogs()
-    }
+    // ── Log loaders ───────────────────────────────────────────────
 
-    /** Called when radio button switches back to "Today" */
-    fun loadLogsForSelectedDate() {
-        val date = selectedDate ?: getTodayMidnight()
-        loadLogsForDate(date)
-    }
-
-    // ── Load Logs ────────────────────────────────────────────────
     fun loadTodayLogs() {
-        loadLogsForDate(getTodayMidnight())
+        viewModelScope.launch {
+            _isLoading.value = true
+            try { _logs.value = repo.getTodayLogs() }
+            catch (e: Exception) { _message.value = "Error: ${e.message}" }
+            finally { _isLoading.value = false }
+        }
+    }
+
+    fun loadLogsForDate(date: Date) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            try { _logs.value = repo.getLogsForDate(date) }
+            catch (e: Exception) { _message.value = "Error: ${e.message}" }
+            finally { _isLoading.value = false }
+        }
     }
 
     fun loadAllLogs() {
         viewModelScope.launch {
             _isLoading.value = true
-            try {
-                allLogs = repo.getAllLogs()
-                applyTypeFilter()
-            } catch (e: Exception) {
-                _message.value = "Error loading logs: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
+            try { _logs.value = repo.getAllLogs() }
+            catch (e: Exception) { _message.value = "Error: ${e.message}" }
+            finally { _isLoading.value = false }
         }
     }
 
-    private fun loadLogsForDate(date: Date) {
+    /**
+     * TL-wise history — Firestore has no "contains" query, so we fetch ALL logs
+     * then filter client-side for partial vehicle number match.
+     * This correctly handles partial input like "MH26" or "CU99".
+     */
+    fun loadLogsForVehicle(query: String) {
+        if (query.isBlank()) {
+            loadTodayLogs()
+            return
+        }
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                allLogs = repo.getLogsForDate(date)
-                applyTypeFilter()
+                val allLogs = repo.getAllLogs()
+                _logs.value = allLogs.filter { log ->
+                    log.vehicleNumber?.contains(query.trim(), ignoreCase = true) == true ||
+                    log.newLocation.contains(query.trim(), ignoreCase = true) ||
+                    log.previousLocation.contains(query.trim(), ignoreCase = true)
+                }
             } catch (e: Exception) {
-                _message.value = "Error loading logs: ${e.message}"
+                _message.value = "Error: ${e.message}"
             } finally {
                 _isLoading.value = false
             }
         }
     }
 
-    // ── Type Filter ──────────────────────────────────────────────
-    fun filterByType(type: String) {
-        currentTypeFilter = type
-        applyTypeFilter()
-    }
+    // ── PDF ───────────────────────────────────────────────────────
 
-    private fun applyTypeFilter() {
-        _logs.value = if (currentTypeFilter == "ALL") {
-            allLogs
-        } else {
-            allLogs.filter { it.transactionType.name == currentTypeFilter }
-        }
-    }
-
-    // ── PDF Generation ───────────────────────────────────────────
     fun generatePdf(context: Context) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val targetDate = selectedDate ?: getTodayMidnight()
-                val logs    = repo.getLogsForDate(targetDate)
+                val logs    = repo.getTodayLogs()
                 val summary = repo.getInventorySummary()
-                val file    = PdfReportGenerator.generateDailyReport(
-                    context  = context,
-                    logs     = logs,
-                    summary  = summary,
-                    reportDate = targetDate
-                )
+                val file    = PdfReportGenerator.generateDailyReport(context, logs, summary)
                 _pdfFile.value = file
-                _message.value = "✅ PDF ready — ${logs.size} transactions"
+                _message.value = "✅ Report generated: ${file.name}"
             } catch (e: Exception) {
-                _message.value = "❌ PDF error: ${e.message}"
+                _message.value = "❌ PDF generation failed: ${e.message}"
             } finally {
                 _isLoading.value = false
             }
         }
     }
 
-    // ── Helpers ──────────────────────────────────────────────────
-    private fun getTodayMidnight(): Date {
-        return Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.time
+    // ── CSV Export ────────────────────────────────────────────────
+
+    fun exportCsv(context: Context, logs: List<AuditLog>) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                val file = CsvExporter.export(context, logs)
+                _shareFile.value = file
+                _message.value = "✅ CSV exported: ${file.name}"
+            } catch (e: Exception) {
+                _message.value = "❌ CSV export failed: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
     }
 }

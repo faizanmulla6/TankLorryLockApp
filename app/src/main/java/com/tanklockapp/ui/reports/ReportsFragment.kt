@@ -3,6 +3,8 @@ package com.tanklockapp.ui.reports
 import android.app.DatePickerDialog
 import android.content.Intent
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -10,12 +12,10 @@ import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.tanklockapp.R
 import com.tanklockapp.databinding.FragmentReportsBinding
 import com.tanklockapp.utils.toast
 import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
+import java.util.*
 
 class ReportsFragment : Fragment() {
 
@@ -24,13 +24,11 @@ class ReportsFragment : Fragment() {
     private val viewModel: ReportsViewModel by viewModels()
     private lateinit var adapter: AuditLogAdapter
 
-    private val displayFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
-    private var selectedCalendar = Calendar.getInstance()
+    private var currentLogs = listOf<com.tanklockapp.data.model.AuditLog>()
+    private val displayFmt  = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
 
     override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {
         _binding = FragmentReportsBinding.inflate(inflater, container, false)
         return binding.root
@@ -39,127 +37,157 @@ class ReportsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Setup RecyclerView
         adapter = AuditLogAdapter()
         binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerView.adapter = adapter
 
-        setupDatePicker()
-        setupFilters()
+        setupFilterRadios()
+        setupTlSearch()
+        setupButtons()
         setupObservers()
 
-        // PDF button
+        viewModel.loadTodayLogs()
+    }
+
+    // ── Filter radio group ────────────────────────────────────────
+    private fun setupFilterRadios() {
+        binding.rgFilter.setOnCheckedChangeListener { _, checkedId ->
+            when (checkedId) {
+
+                binding.rbToday.id -> {
+                    hideTlSearch()
+                    hideDateLabel()
+                    viewModel.loadTodayLogs()
+                }
+
+                binding.rbCustomDate.id -> {
+                    hideTlSearch()
+                    showDatePicker()
+                }
+
+                binding.rbAll.id -> {
+                    hideTlSearch()
+                    hideDateLabel()
+                    viewModel.loadAllLogs()
+                }
+
+                binding.rbTL.id -> {
+                    hideDateLabel()
+                    showTlSearch()
+                    // Clear list until user types
+                    binding.etVehicleSearch.text?.clear()
+                }
+            }
+        }
+    }
+
+    // ── TL search ─────────────────────────────────────────────────
+    private fun setupTlSearch() {
+        binding.etVehicleSearch.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) {
+                val query = s.toString().trim()
+                if (query.length >= 3) {
+                    viewModel.loadLogsForVehicle(query)
+                } else if (query.isEmpty() && binding.rbTL.isChecked) {
+                    // Empty search while in TL mode — clear list
+                    viewModel.loadLogsForVehicle("")
+                }
+            }
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        })
+    }
+
+    // ── Date picker ───────────────────────────────────────────────
+    private fun showDatePicker() {
+        val cal = Calendar.getInstance()
+        DatePickerDialog(
+            requireContext(),
+            { _, year, month, day ->
+                val picked = Calendar.getInstance().apply {
+                    set(year, month, day)
+                }.time
+                binding.tvSelectedDate.text = "📅 ${displayFmt.format(picked)}"
+                binding.tvSelectedDate.visibility = View.VISIBLE
+                viewModel.loadLogsForDate(picked)
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).apply {
+            // If user cancels date picker, revert to Today
+            setOnCancelListener {
+                binding.rbToday.isChecked = true
+            }
+        }.show()
+    }
+
+    // ── Buttons ───────────────────────────────────────────────────
+    private fun setupButtons() {
         binding.btnGeneratePdf.setOnClickListener {
             viewModel.generatePdf(requireContext())
         }
-
-        // Default: load today
-        viewModel.loadTodayLogs()
-        binding.btnPickDate.text = "📅  ${displayFormat.format(selectedCalendar.time)}"
-        binding.tvSelectedDate.text = "Showing: ${displayFormat.format(selectedCalendar.time)}"
-    }
-
-    // ─────────────────────────────────────────────────────────────
-    // Date Picker
-    // ─────────────────────────────────────────────────────────────
-    private fun setupDatePicker() {
-        binding.btnPickDate.setOnClickListener {
-            val dpd = DatePickerDialog(
-                requireContext(),
-                { _, year, month, day ->
-                    selectedCalendar.set(year, month, day)
-                    val selected = selectedCalendar.time
-                    binding.btnPickDate.text = "📅  ${displayFormat.format(selected)}"
-                    binding.tvSelectedDate.text = "Showing: ${displayFormat.format(selected)}"
-                    // Uncheck "All" radio — force date-specific load
-                    binding.rbToday.isChecked = true
-                    viewModel.setSelectedDate(selected)
-                },
-                selectedCalendar.get(Calendar.YEAR),
-                selectedCalendar.get(Calendar.MONTH),
-                selectedCalendar.get(Calendar.DAY_OF_MONTH)
-            )
-            // Prevent future date selection
-            dpd.datePicker.maxDate = System.currentTimeMillis()
-            dpd.show()
-        }
-
-        binding.btnClearDate.setOnClickListener {
-            selectedCalendar = Calendar.getInstance()
-            binding.btnPickDate.text = "📅  Today"
-            binding.tvSelectedDate.text = "Showing: Today"
-            binding.rbToday.isChecked = true
-            viewModel.clearDateFilter()
-        }
-    }
-
-    // ─────────────────────────────────────────────────────────────
-    // Filters
-    // ─────────────────────────────────────────────────────────────
-    private fun setupFilters() {
-        // Today / All radio buttons
-        binding.rgFilter.setOnCheckedChangeListener { _, checkedId ->
-            when (checkedId) {
-                R.id.rbToday -> viewModel.loadLogsForSelectedDate()
-                R.id.rbAll   -> viewModel.loadAllLogs()
+        binding.btnExportCsv.setOnClickListener {
+            if (currentLogs.isEmpty()) {
+                requireContext().toast("No logs to export"); return@setOnClickListener
             }
-        }
-
-        // Transaction type chip filter
-        binding.chipGroupType.setOnCheckedStateChangeListener { _, checkedIds ->
-            val type = when {
-                checkedIds.contains(R.id.chipTxReceipt) -> "NEW_RECEIPT"
-                checkedIds.contains(R.id.chipTxIssue)   -> "ISSUE_TO_VEHICLE"
-                checkedIds.contains(R.id.chipTxReturn)  -> "RETURN_GOOD"
-                checkedIds.contains(R.id.chipTxDamage)  -> "DAMAGE_RECEIVE"
-                checkedIds.contains(R.id.chipTxRepair)  -> "SEND_TO_REPAIR"
-                else                                    -> "ALL"
-            }
-            viewModel.filterByType(type)
+            viewModel.exportCsv(requireContext(), currentLogs)
         }
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // Observers
-    // ─────────────────────────────────────────────────────────────
+    // ── Observers ─────────────────────────────────────────────────
     private fun setupObservers() {
         viewModel.logs.observe(viewLifecycleOwner) { logs ->
+            currentLogs = logs
             adapter.submitList(logs)
-            binding.tvEmpty.visibility  = if (logs.isEmpty()) View.VISIBLE else View.GONE
-            binding.recyclerView.visibility = if (logs.isEmpty()) View.GONE else View.VISIBLE
+            binding.tvLogCount.text = "${logs.size} record(s)"
+            binding.tvEmpty.visibility = if (logs.isEmpty()) View.VISIBLE else View.GONE
         }
 
-        viewModel.isLoading.observe(viewLifecycleOwner) { loading ->
-            binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
-            binding.btnGeneratePdf.isEnabled = !loading
+        viewModel.isLoading.observe(viewLifecycleOwner) {
+            binding.progressBar.visibility = if (it) View.VISIBLE else View.GONE
         }
 
         viewModel.pdfFile.observe(viewLifecycleOwner) { file ->
-            file?.let {
-                try {
-                    val uri = FileProvider.getUriForFile(
-                        requireContext(),
-                        "${requireContext().packageName}.provider",
-                        it
-                    )
-                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, "application/pdf")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    startActivity(Intent.createChooser(intent, "Open PDF Report"))
-                } catch (e: Exception) {
-                    requireContext().toast("No PDF viewer installed. File saved at: ${it.absolutePath}")
-                }
-                viewModel.clearPdf()
-            }
+            file?.let { openFile(it, "application/pdf"); viewModel.clearPdf() }
+        }
+
+        viewModel.shareFile.observe(viewLifecycleOwner) { file ->
+            file?.let { openFile(it, "text/csv"); viewModel.clearShareFile() }
         }
 
         viewModel.message.observe(viewLifecycleOwner) { msg ->
-            msg?.let {
-                requireContext().toast(it)
-                viewModel.clearMessage()
-            }
+            msg?.let { requireContext().toast(it); viewModel.clearMessage() }
         }
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────
+
+    private fun showTlSearch() {
+        binding.tilVehicleSearch.visibility = View.VISIBLE
+        binding.etVehicleSearch.requestFocus()
+    }
+
+    private fun hideTlSearch() {
+        binding.tilVehicleSearch.visibility = View.GONE
+        binding.etVehicleSearch.text?.clear()
+    }
+
+    private fun hideDateLabel() {
+        binding.tvSelectedDate.visibility = View.GONE
+    }
+
+    private fun openFile(file: java.io.File, mimeType: String) {
+        val uri = FileProvider.getUriForFile(
+            requireContext(),
+            "${requireContext().packageName}.provider",
+            file
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(intent, "Open File"))
     }
 
     override fun onDestroyView() {

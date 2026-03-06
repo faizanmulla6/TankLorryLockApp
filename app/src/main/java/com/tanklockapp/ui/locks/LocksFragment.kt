@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.tanklockapp.R
 import com.tanklockapp.data.model.Lock
@@ -31,11 +32,11 @@ class LocksFragment : Fragment() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val barcode = result.data
-                ?.getStringExtra(BarcodeScanActivity.RESULT_BARCODE) ?: return@registerForActivityResult
-            binding.etSearch.setText(barcode)
-            // Auto-select All chip so scan result is always visible
+            val barcode = result.data?.getStringExtra(BarcodeScanActivity.RESULT_BARCODE)
+                ?: return@registerForActivityResult
+            // Switch to All chip so result is always visible, then search
             binding.chipAll.isChecked = true
+            binding.etSearch.setText(barcode)
         }
     }
 
@@ -51,13 +52,13 @@ class LocksFragment : Fragment() {
 
         adapter = LockAdapter(
             onOverrideClick = { lock -> showOverrideDialog(lock) },
-            onDeleteClick = { lock -> showDeleteDialog(lock) }
+            onDeleteClick   = { lock -> showDeleteConfirm(lock) }
         )
         binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerView.adapter = adapter
 
-        setupSearch()
         setupChips()
+        setupSearch()
         setupObservers()
 
         binding.btnScanSearch.setOnClickListener {
@@ -72,22 +73,24 @@ class LocksFragment : Fragment() {
         viewModel.loadLocks()
     }
 
-    // ── Search ────────────────────────────────────────────────────
+    private fun setupChips() {
+        binding.chipGroup.setOnCheckedStateChangeListener { _, _ ->
+            applyFilter()
+        }
+    }
+
     private fun setupSearch() {
         binding.etSearch.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) {
-                viewModel.filter(currentStatusFilter(), s.toString())
-            }
+            override fun afterTextChanged(s: Editable?) { applyFilter() }
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
         })
     }
 
-    // ── Chips ─────────────────────────────────────────────────────
-    private fun setupChips() {
-        binding.chipGroup.setOnCheckedStateChangeListener { _, _ ->
-            viewModel.filter(currentStatusFilter(), binding.etSearch.text.toString())
-        }
+    private fun applyFilter() {
+        val status = currentStatusFilter()
+        val query  = binding.etSearch.text.toString()
+        viewModel.filter(status, query)
     }
 
     private fun currentStatusFilter(): String {
@@ -96,17 +99,16 @@ class LocksFragment : Fragment() {
             R.id.chipIssued  -> "ISSUED"
             R.id.chipFaulty  -> "FAULTY"
             R.id.chipRepair  -> "REPAIR"
+            R.id.chipLost    -> "LOST"
             else             -> "ALL"
         }
     }
 
-    // ── Observers ─────────────────────────────────────────────────
     private fun setupObservers() {
         viewModel.locks.observe(viewLifecycleOwner) { locks ->
             adapter.submitList(locks)
-            binding.tvCount.text = "${locks.size} lock${if (locks.size == 1) "" else "s"}"
-            binding.tvEmpty.visibility  = if (locks.isEmpty()) View.VISIBLE else View.GONE
-            binding.recyclerView.visibility = if (locks.isEmpty()) View.GONE else View.VISIBLE
+            binding.tvCount.text = "${locks.size} locks"
+            binding.tvEmpty.visibility = if (locks.isEmpty()) View.VISIBLE else View.GONE
         }
         viewModel.isLoading.observe(viewLifecycleOwner) {
             binding.progressBar.visibility = if (it) View.VISIBLE else View.GONE
@@ -116,35 +118,48 @@ class LocksFragment : Fragment() {
         }
     }
 
-    // ── Override dialog ───────────────────────────────────────────
     private fun showOverrideDialog(lock: Lock) {
-        val statusOptions = LockStatus.values().map { it.displayName }.toTypedArray()
-        var selectedStatus = lock.status.ordinal
+        // All statuses including LOST
+        val allStatuses  = LockStatus.values()
+        val statusLabels = allStatuses.map { it.displayName }.toTypedArray()
+        var selectedIdx  = allStatuses.indexOfFirst { it == lock.status }.coerceAtLeast(0)
+
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("Override Status: ${lock.lockId}")
-            .setSingleChoiceItems(statusOptions, selectedStatus) { _, which ->
-                selectedStatus = which
+            .setSingleChoiceItems(statusLabels, selectedIdx) { _, which ->
+                selectedIdx = which
             }
             .setPositiveButton("Override") { _, _ ->
-                val newStatus = LockStatus.values()[selectedStatus]
+                val newStatus = allStatuses[selectedIdx]
                 val newLocation = when (newStatus) {
                     LockStatus.HEALTHY, LockStatus.FAULTY -> "Store"
-                    LockStatus.REPAIR  -> "Vendor"
-                    LockStatus.ISSUED  -> lock.location
+                    LockStatus.REPAIR                     -> "Vendor"
+                    LockStatus.LOST                       -> "Unknown"
+                    LockStatus.ISSUED                     -> lock.location
                 }
-                viewModel.overrideStatus(lock.lockId, newStatus, newLocation)
+                if (newStatus == LockStatus.LOST) {
+                    // Extra confirm for LOST
+                    MaterialAlertDialogBuilder(requireContext())
+                        .setTitle("⚠️ Mark as Lost?")
+                        .setMessage("Marking '${lock.lockId}' as LOST will remove it from any vehicle assignment. Proceed?")
+                        .setPositiveButton("Yes, Mark Lost") { _, _ ->
+                            viewModel.overrideStatus(lock.lockId, newStatus, newLocation)
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                } else {
+                    viewModel.overrideStatus(lock.lockId, newStatus, newLocation)
+                }
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
-    private fun showDeleteDialog(lock: Lock) {
+    private fun showDeleteConfirm(lock: Lock) {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("Delete Lock")
-            .setMessage("Are you sure you want to delete lock ${lock.lockId}?")
-            .setPositiveButton("Delete") { _, _ ->
-                viewModel.deleteLock(lock)
-            }
+            .setMessage("Delete '${lock.lockId}'? This cannot be undone.")
+            .setPositiveButton("Delete") { _, _ -> viewModel.deleteLock(lock) }
             .setNegativeButton("Cancel", null)
             .show()
     }

@@ -169,7 +169,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- ── Return / Damage Condition Section ── -->
+        <!-- ── Return / Damage / Lost Condition Section ── -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/returnConditionSection"
             android:layout_width="match_parent"
@@ -231,14 +231,23 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="✂️  RO Cut"
-                        android:textSize="14sp"/>
+                        android:textSize="14sp"
+                        android:layout_marginBottom="4dp"/>
+
+                    <RadioButton
+                        android:id="@+id/rbLost"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="❓  Lost / Missing"
+                        android:textSize="14sp"
+                        android:textColor="#E65100"/>
 
                 </RadioGroup>
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="@color/divider"
+                    android:background="#E0E0E0"
                     android:layout_marginTop="14dp"
                     android:layout_marginBottom="14dp"/>
 
