@@ -1,11 +1,13 @@
 package com.tanklockapp.ui.vehicles
 
+import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -13,6 +15,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.tanklockapp.R
 import com.tanklockapp.databinding.FragmentVehiclesBinding
+import com.tanklockapp.utils.TLExporter
 import com.tanklockapp.utils.toast
 
 class VehiclesFragment : Fragment() {
@@ -23,9 +26,7 @@ class VehiclesFragment : Fragment() {
     private lateinit var adapter: VehicleAdapter
 
     override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {
         _binding = FragmentVehiclesBinding.inflate(inflater, container, false)
         return binding.root
@@ -34,7 +35,6 @@ class VehiclesFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // ── Adapter ───────────────────────────────────────────────
         adapter = VehicleAdapter { vehicle ->
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Delete Vehicle")
@@ -54,13 +54,14 @@ class VehiclesFragment : Fragment() {
         setupChips()
         setupObservers()
 
-        // ── FAB ───────────────────────────────────────────────────
         binding.fabAdd.setOnClickListener { showAddDialog() }
 
-        // ── Swipe refresh ─────────────────────────────────────────
+        // ── Export all TL with locks to CSV ──────────────────────
+        binding.btnExportTl.setOnClickListener { exportTlCsv() }
+
         binding.swipeRefresh.setOnRefreshListener {
             binding.etSearch.text?.clear()
-            binding.chipAll.isChecked = true          // reset chip to All
+            binding.chipAll.isChecked = true
             viewModel.loadVehicles()
             binding.swipeRefresh.isRefreshing = false
         }
@@ -68,34 +69,49 @@ class VehiclesFragment : Fragment() {
         viewModel.loadVehicles()
     }
 
-    // ── Search ────────────────────────────────────────────────────
+    private fun exportTlCsv() {
+        val vehicles = viewModel.allVehiclesList
+        if (vehicles.isEmpty()) {
+            requireContext().toast("No vehicles to export"); return
+        }
+        try {
+            val file = TLExporter.exportVehiclesWithLocks(requireContext(), vehicles)
+            val uri  = FileProvider.getUriForFile(
+                requireContext(), "${requireContext().packageName}.provider", file
+            )
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/csv"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(shareIntent, "Share TL Export"))
+            requireContext().toast("✅ Exported ${vehicles.size} lorries")
+        } catch (e: Exception) {
+            requireContext().toast("Export failed: ${e.message}")
+        }
+    }
+
     private fun setupSearch() {
         binding.etSearch.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) {
-                viewModel.search(s.toString())
-            }
+            override fun afterTextChanged(s: Editable?) { viewModel.search(s.toString()) }
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
         })
     }
 
-    // ── Chips ─────────────────────────────────────────────────────
     private fun setupChips() {
         binding.chipGroup.setOnCheckedStateChangeListener { _, _ ->
             val filter = when (binding.chipGroup.checkedChipId) {
                 R.id.chipNoLock   -> 0
                 R.id.chipOneLock  -> 1
                 R.id.chipTwoLocks -> 2
-                else              -> null   // All
+                else              -> null
             }
             viewModel.filterByLockCount(filter)
         }
     }
 
-    // ── Observers ─────────────────────────────────────────────────
     private fun setupObservers() {
-
-        // Update list + count label
         viewModel.vehicles.observe(viewLifecycleOwner) { vehicles ->
             adapter.submitList(vehicles)
             binding.tvCount.text =
@@ -105,25 +121,20 @@ class VehiclesFragment : Fragment() {
             binding.recyclerView.visibility =
                 if (vehicles.isEmpty()) View.GONE else View.VISIBLE
         }
-
-        // Update chip badge numbers whenever full list reloads
         viewModel.lockCounts.observe(viewLifecycleOwner) { counts ->
             binding.chipAll.text      = "All (${counts.total})"
             binding.chipNoLock.text   = "No Lock (${counts.noLock})"
             binding.chipOneLock.text  = "1 Lock (${counts.oneLock})"
             binding.chipTwoLocks.text = "2 Locks (${counts.twoLocks})"
         }
-
-        viewModel.isLoading.observe(viewLifecycleOwner) { loading ->
-            binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
+        viewModel.isLoading.observe(viewLifecycleOwner) {
+            binding.progressBar.visibility = if (it) View.VISIBLE else View.GONE
         }
-
         viewModel.message.observe(viewLifecycleOwner) { msg ->
             msg?.let { requireContext().toast(it); viewModel.clearMessage() }
         }
     }
 
-    // ── Add Vehicle Dialog ────────────────────────────────────────
     private fun showAddDialog() {
         val inputView = LayoutInflater.from(requireContext())
             .inflate(R.layout.dialog_add_vehicle, null)

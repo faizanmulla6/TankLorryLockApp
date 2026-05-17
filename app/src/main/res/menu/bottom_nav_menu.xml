@@ -21,10 +21,9 @@
         android:icon="@drawable/ic_report"
         android:title="Reports"/>
 
-    <!-- ADD THIS -->
     <item
         android:id="@+id/bulkUploadFragment"
         android:icon="@drawable/ic_upload"
-        android:title="Bulk Upload"/>
+        android:title="Bulk"/>
 
 </menu>

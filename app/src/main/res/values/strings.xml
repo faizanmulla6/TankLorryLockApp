@@ -6,4 +6,10 @@
     <string name="nav_vehicles">Vehicles</string>
     <string name="nav_reports">Reports</string>
     <string name="nav_transactions">Transactions</string>
+    <string name="logout">Logout</string>
+    <string name="admin">Admin</string>
+    <string name="manage_users">Manage Users</string>
+    <string name="create_or_modify_users">Create or modify app users</string>
+    <string name="bulk_upload">Bulk Upload</string>
+    <string name="import_large_data">Import large data via CSV/Paste</string>
 </resources>

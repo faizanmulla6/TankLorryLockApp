@@ -1,6 +1,9 @@
 package com.tanklockapp.data.repository
 
 import com.google.firebase.Timestamp
+import com.tanklockapp.data.model.User
+import com.tanklockapp.data.model.UserRole
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.tanklockapp.data.model.*
@@ -14,6 +17,7 @@ class FirestoreRepository {
     private val locksCol    = db.collection("locks")
     private val vehiclesCol = db.collection("vehicles")
     private val auditCol    = db.collection("audit_logs")
+    private val usersCol = db.collection("users")
 
     // ── LOCKS ─────────────────────────────────────────────────────
 
@@ -27,7 +31,7 @@ class FirestoreRepository {
     suspend fun searchLocks(query: String): List<Lock> =
         getAllLocks().filter { it.lockId.contains(query, ignoreCase = true) }
 
-    suspend fun registerLock(lockId: String, userId: String): Result<Lock> {
+    suspend fun registerLock(lockId: String, userId: String, userName: String = "Operator"): Result<Lock> {
         val existing = getLockByBarcode(lockId)
         if (existing != null)
             return Result.failure(Exception("Lock '$lockId' already exists in inventory."))
@@ -38,6 +42,7 @@ class FirestoreRepository {
 
         addAuditLog(AuditLog(
             userId           = userId,
+            userName         = userName,
             transactionType  = TransactionType.NEW_RECEIPT,
             lockId           = lockId,
             previousStatus   = "",
@@ -49,7 +54,7 @@ class FirestoreRepository {
     }
 
     suspend fun issueToVehicle(
-        lockId: String, vehicleNumber: String, userId: String
+        lockId: String, vehicleNumber: String, userId: String, userName: String = "Operator"
     ): Result<Unit> {
         val lock = getLockByBarcode(lockId)
             ?: return Result.failure(Exception("Lock '$lockId' not found."))
@@ -79,6 +84,7 @@ class FirestoreRepository {
 
         addAuditLog(AuditLog(
             userId           = userId,
+            userName         = userName,
             transactionType  = TransactionType.ISSUE_TO_VEHICLE,
             lockId           = lockId,
             previousStatus   = lock.status.name,
@@ -95,7 +101,8 @@ class FirestoreRepository {
         lockId: String,
         condition: String,   // LockCondition.name
         remark: String,
-        userId: String
+        userId: String,
+        userName: String = "Operator"
     ): Result<Unit> {
         val lock = getLockByBarcode(lockId)
             ?: return Result.failure(Exception("Lock '$lockId' not found."))
@@ -139,6 +146,7 @@ class FirestoreRepository {
 
         addAuditLog(AuditLog(
             userId           = userId,
+            userName         = userName,
             transactionType  = transType,
             lockId           = lockId,
             previousStatus   = lock.status.name,
@@ -152,7 +160,7 @@ class FirestoreRepository {
         return Result.success(Unit)
     }
 
-    suspend fun sendToRepair(lockId: String, userId: String): Result<Unit> {
+    suspend fun sendToRepair(lockId: String, userId: String, userName: String = "Operator"): Result<Unit> {
         val lock = getLockByBarcode(lockId)
             ?: return Result.failure(Exception("Lock '$lockId' not found."))
         if (lock.status != LockStatus.FAULTY)
@@ -168,6 +176,7 @@ class FirestoreRepository {
 
         addAuditLog(AuditLog(
             userId           = userId,
+            userName         = userName,
             transactionType  = TransactionType.SEND_TO_REPAIR,
             lockId           = lockId,
             previousStatus   = lock.status.name,
@@ -184,6 +193,7 @@ class FirestoreRepository {
         newStatus: LockStatus,
         newLocation: String,
         userId: String,
+        userName: String = "Operator",
         notes: String = "Manual status override"
     ): Result<Unit> {
         val lock = getLockByBarcode(lockId)
@@ -209,6 +219,7 @@ class FirestoreRepository {
 
         addAuditLog(AuditLog(
             userId           = userId,
+            userName         = userName,
             transactionType  = TransactionType.STATUS_OVERRIDE,
             lockId           = lockId,
             previousStatus   = lock.status.name,
@@ -319,6 +330,78 @@ class FirestoreRepository {
             totalLost    = locks.count { it.status == LockStatus.LOST    },
             totalLocks   = locks.size
         )
+    }
+
+    // ── USER MANAGEMENT ───────────────────────────────────────────
+
+    /** Get the role for the currently logged-in user */
+    suspend fun getCurrentUserRole(): UserRole {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return UserRole.OPERATOR
+        return try {
+            val doc = usersCol.document(uid).get().await()
+            val roleName = doc.getString("role") ?: return UserRole.OPERATOR
+            UserRole.valueOf(roleName)
+        } catch (e: Exception) {
+            UserRole.OPERATOR
+        }
+    }
+
+    /** Get all users */
+    suspend fun getAllUsers(): List<User> =
+        usersCol.orderBy("name").get().await().toObjects(User::class.java)
+
+    /**
+     * Create a new user with Firebase Auth + save profile in Firestore.
+     * Only call this from an Admin account.
+     */
+    suspend fun createUser(
+        email: String,
+        password: String,
+        name: String,
+        role: UserRole,
+        createdByEmail: String
+    ): Result<User> {
+        return try {
+            // Create auth account
+            val authResult = FirebaseAuth.getInstance()
+                .createUserWithEmailAndPassword(email, password)
+                .await()
+            val uid = authResult.user?.uid
+                ?: return Result.failure(Exception("Failed to create auth user"))
+
+            // Save profile in Firestore
+            val user = User(
+                id         = uid,
+                email      = email,
+                name       = name,
+                roleString = role.name,
+                createdBy  = createdByEmail
+            )
+            usersCol.document(uid).set(user).await()
+            Result.success(user)
+        } catch (e: Exception) {
+            Result.failure(Exception(e.message ?: "User creation failed"))
+        }
+    }
+
+    /** Delete user from Firestore (Auth deletion requires Admin SDK — mark inactive instead) */
+    suspend fun deleteUser(userId: String): Result<Unit> {
+        return try {
+            usersCol.document(userId).delete().await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /** Update a user's role */
+    suspend fun updateUserRole(userId: String, newRole: UserRole): Result<Unit> {
+        return try {
+            usersCol.document(userId).update("role", newRole.name).await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 }
 

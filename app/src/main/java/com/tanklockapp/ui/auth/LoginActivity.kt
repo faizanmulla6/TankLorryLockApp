@@ -32,20 +32,56 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun performLogin(username: String, password: String) {
+        if (username.isEmpty() || password.isEmpty()) {
+            toast("Please enter email and password")
+            return
+        }
+
         binding.progressBar.visibility = View.VISIBLE
         binding.btnLogin.isEnabled = false
 
+        // 1. Check for Hardcoded Admin (Optional, but kept for legacy/emergency)
         if (username == "admin" && password == "admin") {
             SessionManager.isLoggedIn = true
-            SessionManager.currentUserId = username
+            SessionManager.currentUserId = "admin"
+            SessionManager.currentRole = com.tanklockapp.data.model.UserRole.ADMIN
             navigateToDashboard()
-        } else {
-            binding.progressBar.visibility = View.GONE
-            binding.btnLogin.isEnabled = true
-            binding.tilUsername.error = if (username != "admin") "Invalid username" else null
-            binding.tilPassword.error = if (password != "admin") "Invalid password" else null
-            toast("Invalid credentials")
+            return
         }
+
+        // 2. Firebase Auth Login
+        val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+        auth.signInWithEmailAndPassword(username, password)
+            .addOnCompleteListener(this) { task ->
+                if (task.isSuccessful) {
+                    val uid = task.result?.user?.uid
+                    if (uid != null) {
+                        // Fetch Role from Firestore
+                        val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                        db.collection("users").document(uid).get()
+                            .addOnSuccessListener { doc ->
+                                val roleName = doc.getString("role") ?: "OPERATOR"
+                                SessionManager.isLoggedIn = true
+                                SessionManager.currentUserName = doc.getString("name") ?: "Operator"
+                                SessionManager.currentRole = try {
+                                    com.tanklockapp.data.model.UserRole.valueOf(roleName)
+                                } catch (e: Exception) {
+                                    com.tanklockapp.data.model.UserRole.OPERATOR
+                                }
+                                navigateToDashboard()
+                            }
+                            .addOnFailureListener {
+                                binding.progressBar.visibility = View.GONE
+                                binding.btnLogin.isEnabled = true
+                                toast("Error fetching user data: ${it.message}")
+                            }
+                    }
+                } else {
+                    binding.progressBar.visibility = View.GONE
+                    binding.btnLogin.isEnabled = true
+                    toast("Login failed: ${task.exception?.message}")
+                }
+            }
     }
 
     private fun navigateToDashboard() {

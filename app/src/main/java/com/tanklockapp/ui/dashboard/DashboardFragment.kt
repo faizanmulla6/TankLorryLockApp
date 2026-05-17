@@ -25,7 +25,15 @@ class DashboardFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         setupObservers()
         setupClickListeners()
+        setupRoleBasedUI()
         viewModel.loadSummary()
+    }
+
+    private fun setupRoleBasedUI() {
+        // Only Admin can see Manage Users and Bulk Upload
+        val isAdmin = com.tanklockapp.utils.SessionManager.isAdmin
+        binding.cardManageUsers.visibility = if (isAdmin) View.VISIBLE else View.GONE
+        binding.cardBulkUpload.visibility = if (isAdmin) View.VISIBLE else View.GONE
     }
 
     private fun setupObservers() {
@@ -61,6 +69,17 @@ class DashboardFragment : Fragment() {
             findNavController().navigate(R.id.action_dashboard_to_transaction, Bundle().apply {
                 putString("transactionType", "SEND_TO_REPAIR")
             })
+        }
+        binding.cardManageUsers.setOnClickListener {
+            findNavController().navigate(R.id.manageUsersFragment)
+        }
+        binding.cardBulkUpload.setOnClickListener {
+            findNavController().navigate(R.id.bulkUploadFragment)
+        }
+        binding.btnLogout.setOnClickListener {
+            com.tanklockapp.utils.SessionManager.logout()
+            requireActivity().finish()
+            startActivity(android.content.Intent(requireContext(), com.tanklockapp.ui.auth.LoginActivity::class.java))
         }
         binding.swipeRefresh.setOnRefreshListener {
             viewModel.loadSummary()

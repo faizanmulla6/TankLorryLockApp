@@ -110,7 +110,7 @@ object PdfReportGenerator {
             receiptLogs.sortedBy { it.timestamp }.forEach { log ->
                 t.addCell(dataCell(timeFmt.format(log.timestamp.toDate())))
                 t.addCell(dataCell(log.lockId, bold = true))
-                t.addCell(dataCell(log.userId))
+                t.addCell(dataCell(log.userName))
             }
             document.add(t)
         }
@@ -140,7 +140,7 @@ object PdfReportGenerator {
                 t.addCell(dataCell(log.lockId, bold = true))
                 t.addCell(dataCell(log.vehicleNumber ?: log.newLocation))
                 t.addCell(dataCell(bothLocks))
-                t.addCell(dataCell(log.userId))
+                t.addCell(dataCell(log.userName))
             }
             document.add(t)
         }
@@ -175,7 +175,7 @@ object PdfReportGenerator {
                 t.addCell(dataCell(log.lockId, bold = true))
                 t.addCell(dataCell(condition))
                 t.addCell(dataCell(log.vehicleNumber ?: log.previousLocation.ifEmpty { "-" }))
-                t.addCell(dataCell(log.userId))
+                t.addCell(dataCell(log.userName))
             }
             document.add(t)
         }
@@ -194,7 +194,7 @@ object PdfReportGenerator {
             repairLogs.sortedBy { it.timestamp }.forEach { log ->
                 t.addCell(dataCell(timeFmt.format(log.timestamp.toDate())))
                 t.addCell(dataCell(log.lockId, bold = true))
-                t.addCell(dataCell(log.userId))
+                t.addCell(dataCell(log.userName))
             }
             document.add(t)
         }

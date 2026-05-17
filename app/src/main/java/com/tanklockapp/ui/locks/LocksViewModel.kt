@@ -57,7 +57,7 @@ class LocksViewModel : ViewModel() {
         viewModelScope.launch {
             _isLoading.value = true
             val r = repo.overrideLockStatus(
-                lockId, newStatus, newLocation, SessionManager.currentUserId
+                lockId, newStatus, newLocation, SessionManager.currentUserId, SessionManager.currentUserName
             )
             _message.value = if (r.isSuccess)
                 "✅ Status updated to ${newStatus.displayName}"

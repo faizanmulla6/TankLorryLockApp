@@ -7,6 +7,7 @@ data class AuditLog(
     @DocumentId val id: String = "",
     val timestamp: Timestamp = Timestamp.now(),
     val userId: String = "",
+    val userName: String = "",
     val transactionType: TransactionType = TransactionType.NEW_RECEIPT,
     val lockId: String = "",
     val previousStatus: String = "",

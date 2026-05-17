@@ -11,7 +11,6 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- ── Header + Search ── -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -34,6 +33,7 @@
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
                 android:hint="Search Vehicle Number"
                 app:startIconDrawable="@drawable/ic_search">
 
@@ -46,9 +46,19 @@
 
             </com.google.android.material.textfield.TextInputLayout>
 
+            <!-- Export TL CSV -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnExportTl"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginBottom="4dp"
+                android:text="📊 Export TL Lock Assignment (CSV)"
+                android:textSize="13sp"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                app:cornerRadius="12dp"/>
+
         </LinearLayout>
 
-        <!-- ── Lock-count filter chips ── -->
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -65,7 +75,6 @@
                 app:singleSelection="true"
                 app:selectionRequired="true">
 
-                <!-- badge counts are set in code -->
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipAll"
                     android:layout_width="wrap_content"
@@ -98,7 +107,6 @@
             </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
 
-        <!-- ── Result count label ── -->
         <TextView
             android:id="@+id/tvCount"
             android:layout_width="wrap_content"
@@ -110,7 +118,6 @@
             android:textSize="12sp"
             android:textColor="@color/textSecondary"/>
 
-        <!-- ── Progress ── -->
         <ProgressBar
             android:id="@+id/progressBar"
             android:layout_width="wrap_content"
@@ -118,7 +125,6 @@
             android:layout_gravity="center"
             android:visibility="gone"/>
 
-        <!-- ── Empty state ── -->
         <TextView
             android:id="@+id/tvEmpty"
             android:layout_width="match_parent"
@@ -129,7 +135,6 @@
             android:padding="32dp"
             android:visibility="gone"/>
 
-        <!-- ── List ── -->
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
             android:id="@+id/swipeRefresh"
             android:layout_width="match_parent"
@@ -143,10 +148,8 @@
                 android:clipToPadding="false"/>
 
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
-
     </LinearLayout>
 
-    <!-- ── FAB ── -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fabAdd"
         android:layout_width="wrap_content"

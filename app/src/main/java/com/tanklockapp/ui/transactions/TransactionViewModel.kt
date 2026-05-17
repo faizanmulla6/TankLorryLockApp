@@ -34,7 +34,7 @@ class TransactionViewModel : ViewModel() {
             _isLoading.value = true
             val results = StringBuilder()
             lockIds.forEach { lockId ->
-                val r = repo.registerLock(lockId, SessionManager.currentUserId)
+                val r = repo.registerLock(lockId, SessionManager.currentUserId, SessionManager.currentUserName)
                 results.appendLine(
                     if (r.isSuccess) "✅ $lockId registered"
                     else "❌ $lockId: ${r.exceptionOrNull()?.message}"
@@ -50,7 +50,7 @@ class TransactionViewModel : ViewModel() {
             _isLoading.value = true
             val results = StringBuilder()
             lockIds.forEach { lockId ->
-                val r = repo.issueToVehicle(lockId, vehicleNumber, SessionManager.currentUserId)
+                val r = repo.issueToVehicle(lockId, vehicleNumber, SessionManager.currentUserId, SessionManager.currentUserName)
                 results.appendLine(
                     if (r.isSuccess) "✅ $lockId issued to $vehicleNumber"
                     else "❌ $lockId: ${r.exceptionOrNull()?.message}"
@@ -70,7 +70,8 @@ class TransactionViewModel : ViewModel() {
                     lockId    = lockId,
                     condition = condition,
                     remark    = remark,
-                    userId    = SessionManager.currentUserId
+                    userId    = SessionManager.currentUserId,
+                    userName  = SessionManager.currentUserName
                 )
                 results.appendLine(
                     if (r.isSuccess) "✅ $lockId — $condition"
@@ -87,7 +88,7 @@ class TransactionViewModel : ViewModel() {
             _isLoading.value = true
             val results = StringBuilder()
             lockIds.forEach { lockId ->
-                val r = repo.sendToRepair(lockId, SessionManager.currentUserId)
+                val r = repo.sendToRepair(lockId, SessionManager.currentUserId, SessionManager.currentUserName)
                 results.appendLine(
                     if (r.isSuccess) "✅ $lockId sent to repair"
                     else "❌ $lockId: ${r.exceptionOrNull()?.message}"

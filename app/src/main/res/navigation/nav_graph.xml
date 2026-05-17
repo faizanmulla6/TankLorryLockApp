@@ -43,4 +43,9 @@
         android:name="com.tanklockapp.ui.vehicles.BulkUploadFragment"
         android:label="Bulk Upload"/>
 
+    <fragment
+        android:id="@+id/manageUsersFragment"
+        android:name="com.tanklockapp.ui.users.ManageUsersFragment"
+        android:label="Users" />
+
 </navigation>
