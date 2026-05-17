@@ -12,6 +12,7 @@ import com.itextpdf.layout.properties.TextAlignment
 import com.itextpdf.layout.properties.UnitValue
 import com.tanklockapp.data.model.AuditLog
 import com.tanklockapp.data.model.TransactionType
+import com.tanklockapp.data.model.Vehicle
 import com.tanklockapp.data.repository.InventorySummary
 import java.io.File
 import java.text.SimpleDateFormat
@@ -33,10 +34,12 @@ object PdfReportGenerator {
         context: Context,
         logs: List<AuditLog>,
         summary: InventorySummary,
-        reportDate: Date = Date()
+        reportDate: Date? = null,
+        vehicles: List<Vehicle> = emptyList()
     ): File {
-        val dateStr   = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(reportDate)
-        val dateLabel = SimpleDateFormat("dd MMMM yyyy", Locale.getDefault()).format(reportDate)
+        val isFullReport = reportDate == null
+        val dateStr = if (isFullReport) "FullHistory" else SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(reportDate!!)
+        val dateLabel = if (isFullReport) "Full Transaction History" else SimpleDateFormat("dd MMMM yyyy", Locale.getDefault()).format(reportDate!!)
         val timeFmt   = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
         val genTime   = SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault()).format(Date())
 
@@ -45,21 +48,23 @@ object PdfReportGenerator {
         val file = File(outputDir, "TankLock_Report_$dateStr.pdf")
 
         val document = Document(PdfDocument(PdfWriter(file)))
-        document.setMargins(36f, 36f, 36f, 36f)
+        document.setMargins(20f, 30f, 20f, 30f) // Reduced margins
 
         // ── PAGE HEADER ──────────────────────────────────────────
         document.add(
             Paragraph("TANK LORRY LOCK MANAGEMENT SYSTEM")
-                .setFontSize(15f).setBold()
+                .setFontSize(14f).setBold() // Reduced from 15f
                 .setFontColor(colorPrimary)
                 .setTextAlignment(TextAlignment.CENTER)
+                .setMarginBottom(0f)
         )
+        val titleText = if (isFullReport) dateLabel else "Daily Transaction Report  —  $dateLabel"
         document.add(
-            Paragraph("Daily Transaction Report  —  $dateLabel")
-                .setFontSize(12f).setFontColor(colorGray)
+            Paragraph(titleText)
+                .setFontSize(10f).setFontColor(colorGray) // Reduced from 12f
                 .setTextAlignment(TextAlignment.CENTER)
+                .setMarginBottom(10f)
         )
-        document.add(Paragraph(" "))
 
         // ── EXECUTIVE SUMMARY ────────────────────────────────────
         document.add(sectionHeading("Executive Summary"))
@@ -78,28 +83,28 @@ object PdfReportGenerator {
         execTable.addCell(kpiCell("❌ Damaged",     damages.toString(),  colorRed))
         execTable.addCell(kpiCell("🔧 Sent Repair", repairs.toString(),  colorPurple))
         document.add(execTable)
-        document.add(Paragraph(" "))
+        document.add(Paragraph(" ").setFontSize(4f)) // Minimal spacer
 
         // ── STOCK SNAPSHOT ───────────────────────────────────────
         document.add(sectionHeading("Current Stock Snapshot"))
 
         val stockTable = Table(UnitValue.createPercentArray(floatArrayOf(25f, 25f, 25f, 25f)))
             .setWidth(UnitValue.createPercentValue(100f))
-        stockTable.addCell(kpiCell("🟢 Healthy\n(In Store)",   summary.totalHealthy.toString(), colorGreen))
-        stockTable.addCell(kpiCell("🟠 Issued\n(On Vehicles)", summary.totalIssued.toString(),  colorAmber))
-        stockTable.addCell(kpiCell("🔴 Faulty\n(In Store)",    summary.totalFaulty.toString(),  colorRed))
-        stockTable.addCell(kpiCell("🟣 Under\nRepair",         summary.totalRepair.toString(),  colorPurple))
+        stockTable.addCell(kpiCell("🟢 Healthy",   summary.totalHealthy.toString(), colorGreen))
+        stockTable.addCell(kpiCell("🟠 Issued",    summary.totalIssued.toString(),  colorAmber))
+        stockTable.addCell(kpiCell("🔴 Faulty",    summary.totalFaulty.toString(),  colorRed))
+        stockTable.addCell(kpiCell("🟣 Repair",    summary.totalRepair.toString(),  colorPurple))
         document.add(stockTable)
-        document.add(Paragraph(" "))
+        document.add(Paragraph(" ").setFontSize(4f)) // Minimal spacer
 
         // ────────────────────────────────────────────────────────
         // SECTION 1 — RECEIPT LOCKS
         // ────────────────────────────────────────────────────────
         val receiptLogs = logs.filter { it.transactionType == TransactionType.NEW_RECEIPT }
-        document.add(sectionHeading("1.  Receipt Locks  (${receiptLogs.size})", colorGreen))
+        document.add(sectionHeading("1. Receipt Locks (${receiptLogs.size})", colorGreen))
 
         if (receiptLogs.isEmpty()) {
-            document.add(emptyNote("No receipts recorded for this date."))
+            document.add(emptyNote("No receipts recorded."))
         } else {
             val t = threeColTable("Time", "Lock ID", "Recorded By")
             receiptLogs.sortedBy { it.timestamp }.forEach { log ->
@@ -109,32 +114,37 @@ object PdfReportGenerator {
             }
             document.add(t)
         }
-        document.add(Paragraph(" "))
+        document.add(Paragraph(" ").setFontSize(2f))
 
         // ────────────────────────────────────────────────────────
         // SECTION 2 — ISSUED LOCKS
         // ────────────────────────────────────────────────────────
         val issueLogs = logs.filter { it.transactionType == TransactionType.ISSUE_TO_VEHICLE }
-        document.add(sectionHeading("2.  Issued Locks  (${issueLogs.size})", colorPrimary))
+        document.add(sectionHeading("2. Issued Locks (${issueLogs.size})", colorPrimary))
 
         if (issueLogs.isEmpty()) {
-            document.add(emptyNote("No issuances recorded for this date."))
+            document.add(emptyNote("No issuances recorded."))
         } else {
-            val t = Table(UnitValue.createPercentArray(floatArrayOf(18f, 30f, 35f, 17f)))
+            val t = Table(UnitValue.createPercentArray(floatArrayOf(15f, 20f, 20f, 30f, 15f)))
                 .setWidth(UnitValue.createPercentValue(100f))
             t.addHeaderCell(headerCell("Time"))
-            t.addHeaderCell(headerCell("Lock ID"))
-            t.addHeaderCell(headerCell("Issued To (Vehicle)"))
+            t.addHeaderCell(headerCell("Issued Lock"))
+            t.addHeaderCell(headerCell("Tank Lorry"))
+            t.addHeaderCell(headerCell("Current Both Locks"))
             t.addHeaderCell(headerCell("By"))
             issueLogs.sortedBy { it.timestamp }.forEach { log ->
+                val vehicle = vehicles.find { it.vehicleNumber == log.vehicleNumber }
+                val bothLocks = vehicle?.assignedLocks?.joinToString(", ") ?: "-"
+
                 t.addCell(dataCell(timeFmt.format(log.timestamp.toDate())))
                 t.addCell(dataCell(log.lockId, bold = true))
                 t.addCell(dataCell(log.vehicleNumber ?: log.newLocation))
+                t.addCell(dataCell(bothLocks))
                 t.addCell(dataCell(log.userId))
             }
             document.add(t)
         }
-        document.add(Paragraph(" "))
+        document.add(Paragraph(" ").setFontSize(2f))
 
         // ────────────────────────────────────────────────────────
         // SECTION 3 — DAMAGE / RETURNED LOCKS
@@ -143,10 +153,10 @@ object PdfReportGenerator {
             it.transactionType == TransactionType.DAMAGE_RECEIVE ||
             it.transactionType == TransactionType.RETURN_GOOD
         }
-        document.add(sectionHeading("3.  Damage / Returned Locks  (${damageLogs.size})", colorRed))
+        document.add(sectionHeading("3. Damage / Returned Locks (${damageLogs.size})", colorRed))
 
         if (damageLogs.isEmpty()) {
-            document.add(emptyNote("No damage or return transactions recorded for this date."))
+            document.add(emptyNote("No damage or return transactions recorded."))
         } else {
             val t = Table(UnitValue.createPercentArray(floatArrayOf(17f, 27f, 22f, 20f, 14f)))
                 .setWidth(UnitValue.createPercentValue(100f))
@@ -157,8 +167,8 @@ object PdfReportGenerator {
             t.addHeaderCell(headerCell("By"))
             damageLogs.sortedBy { it.timestamp }.forEach { log ->
                 val condition = when (log.transactionType) {
-                    TransactionType.DAMAGE_RECEIVE -> "❌  Damaged"
-                    TransactionType.RETURN_GOOD    -> "✅  Good Return"
+                    TransactionType.DAMAGE_RECEIVE -> "❌ Damaged"
+                    TransactionType.RETURN_GOOD    -> "✅ Good Return"
                     else -> log.transactionType.displayName
                 }
                 t.addCell(dataCell(timeFmt.format(log.timestamp.toDate())))
@@ -169,16 +179,16 @@ object PdfReportGenerator {
             }
             document.add(t)
         }
-        document.add(Paragraph(" "))
+        document.add(Paragraph(" ").setFontSize(2f))
 
         // ────────────────────────────────────────────────────────
         // SECTION 4 — SENT TO REPAIR
         // ────────────────────────────────────────────────────────
         val repairLogs = logs.filter { it.transactionType == TransactionType.SEND_TO_REPAIR }
-        document.add(sectionHeading("4.  Sent to Repair  (${repairLogs.size})", colorPurple))
+        document.add(sectionHeading("4. Sent to Repair (${repairLogs.size})", colorPurple))
 
         if (repairLogs.isEmpty()) {
-            document.add(emptyNote("No locks sent for repair on this date."))
+            document.add(emptyNote("No locks sent for repair."))
         } else {
             val t = threeColTable("Time", "Lock ID", "Sent By")
             repairLogs.sortedBy { it.timestamp }.forEach { log ->
@@ -190,33 +200,33 @@ object PdfReportGenerator {
         }
 
         // ── PAGE FOOTER ──────────────────────────────────────────
-        document.add(Paragraph(" "))
+        document.add(Paragraph(" ").setFontSize(4f))
         document.add(
             Paragraph("Total Transactions: ${logs.size}   |   Tank Lock Manager   |   $genTime")
-                .setFontSize(8f).setFontColor(colorGray)
+                .setFontSize(7f).setFontColor(colorGray) // Reduced from 8f
                 .setTextAlignment(TextAlignment.CENTER)
+                .setMarginBottom(0f)
         )
 
         // ── OFFICER SIGNATURE — bottom right ─────────────────────
-        document.add(Paragraph(" "))
-        document.add(Paragraph(" "))
-
-        val signTable = Table(UnitValue.createPercentArray(floatArrayOf(50f, 50f)))
+        val signTable = Table(UnitValue.createPercentArray(floatArrayOf(60f, 40f)))
             .setWidth(UnitValue.createPercentValue(100f))
             .setBorder(Border.NO_BORDER)
+            .setMarginTop(5f)
 
-        signTable.addCell(Cell().setBorder(Border.NO_BORDER))   // left spacer
+        signTable.addCell(Cell().setBorder(Border.NO_BORDER))
 
         signTable.addCell(
             Cell().setBorder(Border.NO_BORDER)
                 .add(
-                    Paragraph("\n\n________________________________")
-                        .setFontSize(10f)
+                    Paragraph("__________________________")
+                        .setFontSize(9f)
                         .setTextAlignment(TextAlignment.RIGHT)
+                        .setMarginBottom(0f)
                 )
                 .add(
                     Paragraph("Officer Signature")
-                        .setFontSize(9f).setBold()
+                        .setFontSize(8f).setBold()
                         .setFontColor(colorGray)
                         .setTextAlignment(TextAlignment.RIGHT)
                 )
@@ -232,28 +242,28 @@ object PdfReportGenerator {
 
     private fun sectionHeading(text: String, color: DeviceRgb = colorPrimary): Paragraph =
         Paragraph(text)
-            .setFontSize(12f).setBold()
+            .setFontSize(10f).setBold() // Reduced from 12f
             .setFontColor(color)
             .setBackgroundColor(colorLightBg)
-            .setPaddingLeft(8f).setPaddingTop(5f).setPaddingBottom(5f)
-            .setMarginBottom(4f)
+            .setPaddingLeft(5f).setPaddingTop(2f).setPaddingBottom(2f) // Reduced padding
+            .setMarginBottom(2f) // Reduced from 4f
 
     private fun emptyNote(text: String): Paragraph =
         Paragraph("    $text")
-            .setFontSize(9f).setItalic()
+            .setFontSize(8f).setItalic() // Reduced from 9f
             .setFontColor(colorGray)
-            .setMarginBottom(4f)
+            .setMarginBottom(2f) // Reduced from 4f
 
     private fun headerCell(text: String): Cell =
         Cell().add(
-            Paragraph(text).setBold().setFontSize(9f)
+            Paragraph(text).setBold().setFontSize(8f) // Reduced from 9f
                 .setFontColor(ColorConstants.WHITE)
-        ).setBackgroundColor(colorPrimary).setPadding(5f)
+        ).setBackgroundColor(colorPrimary).setPadding(3f) // Reduced padding from 5f
 
     private fun dataCell(text: String, bold: Boolean = false): Cell {
-        val p = Paragraph(text).setFontSize(9f)
+        val p = Paragraph(text).setFontSize(8f) // Reduced from 9f
         if (bold) p.setBold()
-        return Cell().add(p).setPadding(5f)
+        return Cell().add(p).setPadding(3f) // Reduced padding from 5f
     }
 
     private fun threeColTable(h1: String, h2: String, h3: String): Table {
@@ -267,8 +277,8 @@ object PdfReportGenerator {
 
     private fun kpiCell(label: String, value: String, color: DeviceRgb): Cell {
         val p = Paragraph()
-            .add(Text("$value\n").setFontSize(20f).setBold().setFontColor(color))
-            .add(Text(label).setFontSize(9f).setFontColor(colorGray))
-        return Cell().add(p).setPadding(8f).setTextAlignment(TextAlignment.CENTER)
+            .add(Text("$value\n").setFontSize(16f).setBold().setFontColor(color)) // Reduced from 20f
+            .add(Text(label).setFontSize(8f).setFontColor(colorGray)) // Reduced from 9f
+        return Cell().add(p).setPadding(4f).setTextAlignment(TextAlignment.CENTER) // Reduced padding from 8f
     }
 }

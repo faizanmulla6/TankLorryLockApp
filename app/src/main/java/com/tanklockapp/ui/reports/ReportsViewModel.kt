@@ -35,9 +35,12 @@ class ReportsViewModel : ViewModel() {
     val shareFile: LiveData<File?> = _shareFile
     fun clearShareFile() { _shareFile.value = null }
 
+    private var selectedDate: Date? = null
+
     // ── Log loaders ───────────────────────────────────────────────
 
     fun loadTodayLogs() {
+        selectedDate = Date()
         viewModelScope.launch {
             _isLoading.value = true
             try { _logs.value = repo.getTodayLogs() }
@@ -47,6 +50,7 @@ class ReportsViewModel : ViewModel() {
     }
 
     fun loadLogsForDate(date: Date) {
+        selectedDate = date
         viewModelScope.launch {
             _isLoading.value = true
             try { _logs.value = repo.getLogsForDate(date) }
@@ -56,6 +60,7 @@ class ReportsViewModel : ViewModel() {
     }
 
     fun loadAllLogs() {
+        selectedDate = null
         viewModelScope.launch {
             _isLoading.value = true
             try { _logs.value = repo.getAllLogs() }
@@ -70,6 +75,7 @@ class ReportsViewModel : ViewModel() {
      * This correctly handles partial input like "MH26" or "CU99".
      */
     fun loadLogsForVehicle(query: String) {
+        selectedDate = null
         if (query.isBlank()) {
             loadTodayLogs()
             return
@@ -94,12 +100,23 @@ class ReportsViewModel : ViewModel() {
     // ── PDF ───────────────────────────────────────────────────────
 
     fun generatePdf(context: Context) {
+        val currentLogs = _logs.value ?: emptyList()
+        if (currentLogs.isEmpty()) {
+            _message.value = "No data to generate report"
+            return
+        }
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val logs    = repo.getTodayLogs()
                 val summary = repo.getInventorySummary()
-                val file    = PdfReportGenerator.generateDailyReport(context, logs, summary)
+                val vehicles = repo.getAllVehicles()
+                val file    = PdfReportGenerator.generateDailyReport(
+                    context, 
+                    currentLogs, 
+                    summary, 
+                    selectedDate ?: Date(),
+                    vehicles
+                )
                 _pdfFile.value = file
                 _message.value = "✅ Report generated: ${file.name}"
             } catch (e: Exception) {

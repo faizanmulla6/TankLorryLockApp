@@ -76,6 +76,9 @@ dependencies {
     // PDF
     implementation(libs.itext.core)
 
+    // WorkManager — daily notification scheduling
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+
     // Guava (required for ListenableFuture in CameraX)
     implementation(libs.guava)
 }
