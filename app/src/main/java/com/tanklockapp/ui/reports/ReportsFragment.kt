@@ -128,9 +128,6 @@ class ReportsFragment : Fragment() {
             viewModel.generatePdf(requireContext())
         }
         binding.btnExportCsv.setOnClickListener {
-            if (currentLogs.isEmpty()) {
-                requireContext().toast("No logs to export"); return@setOnClickListener
-            }
             viewModel.exportCsv(requireContext(), currentLogs)
         }
     }

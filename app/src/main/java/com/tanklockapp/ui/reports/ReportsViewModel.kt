@@ -101,10 +101,6 @@ class ReportsViewModel : ViewModel() {
 
     fun generatePdf(context: Context) {
         val currentLogs = _logs.value ?: emptyList()
-        if (currentLogs.isEmpty()) {
-            _message.value = "No data to generate report"
-            return
-        }
         viewModelScope.launch {
             _isLoading.value = true
             try {
