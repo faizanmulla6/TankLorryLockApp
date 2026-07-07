@@ -36,14 +36,13 @@ class VendorStockAlertWorker(
                 val emailBody = """
                     Dear Sir,
                     
-                    This is an automated alert regarding our current inventory levels.
-                    
                     Our current in-stock healthy spare locks are only ${summary.totalHealthy}, which is currently less than 5% of our total issued locks (${summary.totalIssued}).
                     
                     Kindly dispatch the spare locks at the earliest convenience to ensure uninterrupted operations.
                     
                     Regards,
-                    Tank Lock Management System
+                    Mohammed Faizan
+                    BPCL Pakni Depot
                 """.trimIndent()
 
                 val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
