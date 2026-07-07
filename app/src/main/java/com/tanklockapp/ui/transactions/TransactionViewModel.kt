@@ -1,17 +1,22 @@
 package com.tanklockapp.ui.transactions
 
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import com.tanklockapp.data.model.Vehicle
 import com.tanklockapp.data.repository.FirestoreRepository
 import com.tanklockapp.utils.SessionManager
+import com.tanklockapp.workers.VendorStockAlertWorker
 import kotlinx.coroutines.launch
 
-class TransactionViewModel : ViewModel() {
+class TransactionViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repo = FirestoreRepository()
+    private val workManager = WorkManager.getInstance(application)
 
     private val _vehicles = MutableLiveData<List<Vehicle>>()
     val vehicles: LiveData<List<Vehicle>> = _vehicles
@@ -42,6 +47,7 @@ class TransactionViewModel : ViewModel() {
             }
             _message.value = results.toString().trim()
             _isLoading.value = false
+            checkStockAlert()
         }
     }
 
@@ -58,6 +64,7 @@ class TransactionViewModel : ViewModel() {
             }
             _message.value = results.toString().trim()
             _isLoading.value = false
+            checkStockAlert()
         }
     }
 
@@ -80,6 +87,7 @@ class TransactionViewModel : ViewModel() {
             }
             _message.value = results.toString().trim()
             _isLoading.value = false
+            checkStockAlert()
         }
     }
 
@@ -96,6 +104,22 @@ class TransactionViewModel : ViewModel() {
             }
             _message.value = results.toString().trim()
             _isLoading.value = false
+            checkStockAlert()
+        }
+    }
+
+    private fun checkStockAlert() {
+        viewModelScope.launch {
+            try {
+                val summary = repo.getInventorySummary()
+                // Alert if healthy stock < 5% of issued locks
+                if (summary.totalIssued > 0 && summary.totalHealthy < (summary.totalIssued * 0.05)) {
+                    val alertRequest = OneTimeWorkRequestBuilder<VendorStockAlertWorker>().build()
+                    workManager.enqueue(alertRequest)
+                }
+            } catch (e: Exception) {
+                // Silently ignore alert check failures
+            }
         }
     }
 }

@@ -9,6 +9,7 @@ import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
 import com.tanklockapp.R
 import com.tanklockapp.databinding.FragmentDashboardBinding
+import com.tanklockapp.utils.toast
 
 class DashboardFragment : Fragment() {
 
@@ -76,6 +77,9 @@ class DashboardFragment : Fragment() {
         binding.cardBulkUpload.setOnClickListener {
             findNavController().navigate(R.id.bulkUploadFragment)
         }
+        binding.cardSendEmail.setOnClickListener {
+            sendEmailToVendor()
+        }
         binding.btnLogout.setOnClickListener {
             com.tanklockapp.utils.SessionManager.logout()
             requireActivity().finish()
@@ -84,6 +88,33 @@ class DashboardFragment : Fragment() {
         binding.swipeRefresh.setOnRefreshListener {
             viewModel.loadSummary()
             binding.swipeRefresh.isRefreshing = false
+        }
+    }
+
+    private fun sendEmailToVendor() {
+        val summary = viewModel.summary.value ?: return
+        val emailBody = """
+            Dear Sir,
+            
+            This is a request regarding our current inventory levels.
+            
+            Our current in-stock healthy spare locks are ${summary.totalHealthy}, while total issued locks are ${summary.totalIssued}.
+            
+            Kindly dispatch the spare locks at the earliest convenience to ensure uninterrupted operations.
+            
+            Regards,
+            Tank Lock Management System
+        """.trimIndent()
+
+        val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+            data = android.net.Uri.parse("mailto:")
+            putExtra(android.content.Intent.EXTRA_SUBJECT, "Urgent: Stock Request for Healthy Spare Locks")
+            putExtra(android.content.Intent.EXTRA_TEXT, emailBody)
+        }
+        try {
+            startActivity(android.content.Intent.createChooser(intent, "Send Email..."))
+        } catch (e: Exception) {
+            requireContext().toast("No email client found")
         }
     }
 

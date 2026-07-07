@@ -104,13 +104,18 @@ class ReportsViewModel : ViewModel() {
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val summary = repo.getInventorySummary()
+                val dateForSummary = selectedDate ?: Date()
+                val summary = if (selectedDate == null) {
+                    repo.getInventorySummary()
+                } else {
+                    repo.getInventorySummaryAtDate(dateForSummary)
+                }
                 val vehicles = repo.getAllVehicles()
                 val file    = PdfReportGenerator.generateDailyReport(
                     context, 
                     currentLogs, 
                     summary, 
-                    selectedDate ?: Date(),
+                    dateForSummary,
                     vehicles
                 )
                 _pdfFile.value = file

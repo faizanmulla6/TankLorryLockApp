@@ -11,6 +11,7 @@ object NotificationScheduler {
 
     private const val SUMMARY_WORK_TAG = "daily_summary_work"
     private const val EMAIL_WORK_TAG   = "daily_email_report_work"
+    private const val STOCK_ALERT_TAG  = "low_stock_alert_work"
 
     fun scheduleDailySummary(context: Context) {
         val delay = calculateDelayUntil(hour = 21, minute = 0)
@@ -38,11 +39,23 @@ object NotificationScheduler {
                     Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
                 ).build()
         )
+
+        // 3 — Low Stock Alert check (Every 8 hours)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            STOCK_ALERT_TAG,
+            ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<com.tanklockapp.workers.VendorStockAlertWorker>(8, TimeUnit.HOURS)
+                .addTag(STOCK_ALERT_TAG)
+                .setConstraints(
+                    Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+                ).build()
+        )
     }
 
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelAllWorkByTag(SUMMARY_WORK_TAG)
         WorkManager.getInstance(context).cancelAllWorkByTag(EMAIL_WORK_TAG)
+        WorkManager.getInstance(context).cancelAllWorkByTag(STOCK_ALERT_TAG)
     }
 
     private fun calculateDelayUntil(hour: Int, minute: Int): Long {

@@ -86,14 +86,16 @@ object PdfReportGenerator {
         document.add(Paragraph(" ").setFontSize(4f)) // Minimal spacer
 
         // ── STOCK SNAPSHOT ───────────────────────────────────────
-        document.add(sectionHeading("Current Stock Snapshot"))
+        val snapshotLabel = if (isFullReport) "Current Stock Snapshot" else "Stock Snapshot as of $dateLabel"
+        document.add(sectionHeading(snapshotLabel))
 
-        val stockTable = Table(UnitValue.createPercentArray(floatArrayOf(25f, 25f, 25f, 25f)))
+        val stockTable = Table(UnitValue.createPercentArray(floatArrayOf(20f, 20f, 20f, 20f, 20f)))
             .setWidth(UnitValue.createPercentValue(100f))
         stockTable.addCell(kpiCell("🟢 Healthy",   summary.totalHealthy.toString(), colorGreen))
         stockTable.addCell(kpiCell("🟠 Issued",    summary.totalIssued.toString(),  colorAmber))
         stockTable.addCell(kpiCell("🔴 Faulty",    summary.totalFaulty.toString(),  colorRed))
         stockTable.addCell(kpiCell("🟣 Repair",    summary.totalRepair.toString(),  colorPurple))
+        stockTable.addCell(kpiCell("❓ Lost",      summary.totalLost.toString(),    colorGray))
         document.add(stockTable)
         document.add(Paragraph(" ").setFontSize(4f)) // Minimal spacer
 

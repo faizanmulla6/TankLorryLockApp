@@ -1,34 +1,57 @@
 package com.tanklockapp.utils
 
+import android.content.Context
+import android.content.SharedPreferences
 import com.google.firebase.auth.FirebaseAuth
 import com.tanklockapp.data.model.UserRole
 
 object SessionManager {
 
-    var isLoggedIn: Boolean = false
+    private const val PREF_NAME = "tank_lock_prefs"
+    private const val KEY_IS_LOGGED_IN = "is_logged_in"
+    private const val KEY_USER_ID = "user_id"
+    private const val KEY_USER_ROLE = "user_role"
+    private const val KEY_USER_NAME = "user_name"
+
+    private lateinit var prefs: SharedPreferences
+
+    fun init(context: Context) {
+        prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+    }
+
+    var isLoggedIn: Boolean
+        get() = prefs.getBoolean(KEY_IS_LOGGED_IN, false)
+        set(value) = prefs.edit().putBoolean(KEY_IS_LOGGED_IN, value).apply()
 
     private var _currentUserId: String? = null
     var currentUserId: String
-        get() = _currentUserId ?: FirebaseAuth.getInstance().currentUser?.uid ?: "anonymous"
+        get() = _currentUserId ?: prefs.getString(KEY_USER_ID, null) ?: FirebaseAuth.getInstance().currentUser?.uid ?: "anonymous"
         set(value) {
             _currentUserId = value
+            prefs.edit().putString(KEY_USER_ID, value).apply()
         }
 
     val currentUserEmail: String
         get() = FirebaseAuth.getInstance().currentUser?.email ?: ""
 
-    // Role and Name are set after login by querying Firestore users collection
-    var currentRole: UserRole = UserRole.OPERATOR
-    var currentUserName: String = "Operator"
+    var currentRole: UserRole
+        get() = try {
+            UserRole.valueOf(prefs.getString(KEY_USER_ROLE, UserRole.OPERATOR.name) ?: UserRole.OPERATOR.name)
+        } catch (e: Exception) {
+            UserRole.OPERATOR
+        }
+        set(value) = prefs.edit().putString(KEY_USER_ROLE, value.name).apply()
+
+    var currentUserName: String
+        get() = prefs.getString(KEY_USER_NAME, "Operator") ?: "Operator"
+        set(value) = prefs.edit().putString(KEY_USER_NAME, value).apply()
 
     val isAdmin: Boolean
         get() = currentRole == UserRole.ADMIN
 
     fun logout() {
         FirebaseAuth.getInstance().signOut()
-        isLoggedIn = false
-        currentRole = UserRole.OPERATOR
-        currentUserName = "Operator"
+        prefs.edit().clear().apply()
         _currentUserId = null
     }
 }

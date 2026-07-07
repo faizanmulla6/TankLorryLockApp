@@ -332,6 +332,46 @@ class FirestoreRepository {
         )
     }
 
+    /** Historical summary — reconstructs stock status by analyzing logs up to [date] */
+    suspend fun getInventorySummaryAtDate(date: Date): InventorySummary {
+        val endOfDate = Calendar.getInstance().apply {
+            time = date
+            set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59);      set(Calendar.MILLISECOND, 999)
+        }.time
+        val tsEnd = Timestamp(endOfDate)
+
+        // 1. Get all logs up to that date, ascending so later logs overwrite earlier ones in our map
+        val allLogsUpToDate = auditCol
+            .whereLessThanOrEqualTo("timestamp", tsEnd)
+            .orderBy("timestamp", Query.Direction.ASCENDING)
+            .get().await()
+            .toObjects(AuditLog::class.java)
+
+        // 2. Map lockId -> last known status on that date
+        val lockStatuses = mutableMapOf<String, String>()
+        allLogsUpToDate.forEach { log ->
+            lockStatuses[log.lockId] = log.newStatus
+        }
+
+        // 3. Count them up
+        var h = 0; var i = 0; var f = 0; var r = 0; var l = 0
+        lockStatuses.values.forEach { status ->
+            when (status) {
+                LockStatus.HEALTHY.name -> h++
+                LockStatus.ISSUED.name  -> i++
+                LockStatus.FAULTY.name  -> f++
+                LockStatus.REPAIR.name  -> r++
+                LockStatus.LOST.name    -> l++
+            }
+        }
+
+        return InventorySummary(
+            totalHealthy = h, totalIssued = i, totalFaulty = f,
+            totalRepair = r, totalLost = l, totalLocks = lockStatuses.size
+        )
+    }
+
     // ── USER MANAGEMENT ───────────────────────────────────────────
 
     /** Get the role for the currently logged-in user */
