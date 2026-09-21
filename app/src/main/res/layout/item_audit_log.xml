@@ -95,6 +95,17 @@
                     android:textStyle="bold"/>
             </LinearLayout>
 
+            <!-- Row 4: Recorded By -->
+            <TextView
+                android:id="@+id/tvRecordedBy"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="By: Operator"
+                android:textSize="10sp"
+                android:textColor="@color/textSecondary"
+                android:layout_marginTop="2dp"
+                android:gravity="end"/>
+
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

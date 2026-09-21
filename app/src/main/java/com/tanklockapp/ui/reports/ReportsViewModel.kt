@@ -86,6 +86,7 @@ class ReportsViewModel : ViewModel() {
                 val allLogs = repo.getAllLogs()
                 _logs.value = allLogs.filter { log ->
                     log.vehicleNumber?.contains(query.trim(), ignoreCase = true) == true ||
+                    log.lockId.contains(query.trim(), ignoreCase = true) ||
                     log.newLocation.contains(query.trim(), ignoreCase = true) ||
                     log.previousLocation.contains(query.trim(), ignoreCase = true)
                 }

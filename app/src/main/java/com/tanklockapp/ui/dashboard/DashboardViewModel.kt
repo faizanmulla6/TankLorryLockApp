@@ -15,6 +15,9 @@ class DashboardViewModel : ViewModel() {
     private val _summary = MutableLiveData<InventorySummary>()
     val summary: LiveData<InventorySummary> = _summary
 
+    private val _todayActivity = MutableLiveData<Int>()
+    val todayActivity: LiveData<Int> = _todayActivity
+
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
 
@@ -23,6 +26,7 @@ class DashboardViewModel : ViewModel() {
             _isLoading.value = true
             try {
                 _summary.value = repo.getInventorySummary()
+                _todayActivity.value = repo.getTodayActivityCount()
             } catch (e: Exception) {
                 // Handle error
             } finally {

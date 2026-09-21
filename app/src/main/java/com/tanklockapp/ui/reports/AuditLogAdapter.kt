@@ -49,6 +49,8 @@ class AuditLogAdapter : ListAdapter<AuditLog, AuditLogAdapter.ViewHolder>(DiffCa
                 else -> log.vehicleNumber ?: log.newLocation
             }
 
+            binding.tvRecordedBy.text = "By: ${log.userName}"
+
             // Colour badge
             val color = when (log.transactionType) {
                 TransactionType.NEW_RECEIPT      -> R.color.status_healthy

@@ -9,7 +9,6 @@ import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
 import com.tanklockapp.R
 import com.tanklockapp.databinding.FragmentDashboardBinding
-import com.tanklockapp.utils.toast
 
 class DashboardFragment : Fragment() {
 
@@ -39,11 +38,11 @@ class DashboardFragment : Fragment() {
 
     private fun setupObservers() {
         viewModel.summary.observe(viewLifecycleOwner) { s ->
-            binding.tvHealthyCount.text = s.totalHealthy.toString()
-            binding.tvIssuedCount.text = s.totalIssued.toString()
-            binding.tvFaultyCount.text = s.totalFaulty.toString()
             binding.tvRepairCount.text = s.totalRepair.toString()
             binding.tvTotalCount.text = s.totalLocks.toString()
+        }
+        viewModel.todayActivity.observe(viewLifecycleOwner) { count ->
+            binding.tvTodayActivity.text = "$count transactions"
         }
         viewModel.isLoading.observe(viewLifecycleOwner) {
             binding.progressBar.visibility = if (it) View.VISIBLE else View.GONE
@@ -113,7 +112,7 @@ class DashboardFragment : Fragment() {
         try {
             startActivity(android.content.Intent.createChooser(intent, "Send Email..."))
         } catch (e: Exception) {
-            requireContext().toast("No email client found")
+            // Handle error
         }
     }
 
