@@ -75,6 +75,15 @@
                         android:inputType="textCapCharacters"/>
 
                 </com.google.android.material.textfield.TextInputLayout>
+
+                <TextView
+                    android:id="@+id/tvVehicleSlotInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textSize="12sp"
+                    android:textColor="@color/textSecondary"
+                    android:visibility="gone"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -111,30 +120,46 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="OR enter manually:"
+                    android:text="OR enter lock number manually:"
                     android:textColor="@color/textSecondary"
                     android:textSize="12sp"
-                    android:layout_marginBottom="8dp"/>
+                    android:layout_marginBottom="4dp"/>
+
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/cbUsePrefix"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="Common prefix IB00000 (enter last digits only)"
+                    android:textSize="12sp"
+                    android:textColor="@color/textPrimary"
+                    android:minHeight="36dp"
+                    android:layout_marginBottom="4dp"/>
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
 
                     <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/tilManualBarcode"
                         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginEnd="8dp"
-                        android:hint="Enter barcode">
+                        app:prefixText="IB00000"
+                        app:prefixTextColor="@color/colorPrimary"
+                        android:hint="Number after IB00000">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etManualBarcode"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:inputType="text"
-                            android:imeOptions="actionDone"/>
+                            android:inputType="number"
+                            android:imeOptions="actionDone"
+                            android:maxLines="1"/>
 
                     </com.google.android.material.textfield.TextInputLayout>
 
@@ -147,23 +172,51 @@
 
                 </LinearLayout>
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Scanned Locks:"
-                    android:textStyle="bold"
-                    android:textColor="@color/textPrimary"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
                     android:layout_marginTop="16dp"
-                    android:layout_marginBottom="4dp"/>
+                    android:layout_marginBottom="4dp">
+
+                    <TextView
+                        android:id="@+id/tvScannedLabel"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Scanned Locks (0):"
+                        android:textStyle="bold"
+                        android:textColor="@color/textPrimary"/>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnClearScanned"
+                        style="@style/Widget.MaterialComponents.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minHeight="32dp"
+                        android:paddingHorizontal="8dp"
+                        android:text="Clear"
+                        android:textSize="12sp"
+                        android:visibility="gone"/>
+                </LinearLayout>
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chipGroupScanned"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="6dp"
+                    android:background="@drawable/bg_scanned_list"
+                    android:visibility="gone"/>
 
                 <TextView
                     android:id="@+id/tvScannedLocks"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="No locks scanned yet"
+                    android:text="No locks scanned or added yet"
                     android:textColor="@color/textSecondary"
                     android:textSize="13sp"
-                    android:padding="8dp"
+                    android:padding="10dp"
                     android:background="@drawable/bg_scanned_list"/>
 
             </LinearLayout>

@@ -14,6 +14,8 @@ class LocksViewModel : ViewModel() {
 
     private val repo = FirestoreRepository()
     private var allLocks = listOf<Lock>()
+    private var currentStatusFilter: String = "ALL"
+    private var currentSearchQuery: String = ""
 
     private val _locks = MutableLiveData<List<Lock>>()
     val locks: LiveData<List<Lock>> = _locks
@@ -30,7 +32,7 @@ class LocksViewModel : ViewModel() {
             _isLoading.value = true
             try {
                 allLocks = repo.getAllLocks().sortedBy { it.lockId }
-                _locks.value = allLocks
+                applyCurrentFilter()
             } catch (e: Exception) {
                 _message.value = "Error: ${e.message}"
             } finally {
@@ -39,13 +41,21 @@ class LocksViewModel : ViewModel() {
         }
     }
 
-    /** Combined status + text filter — called by both chips and search */
+    /** Combined status + text filter (matches Lock ID, location, or assigned vehicle) */
     fun filter(statusFilter: String, searchQuery: String = "") {
+        currentStatusFilter = statusFilter
+        currentSearchQuery = searchQuery.trim()
+        applyCurrentFilter()
+    }
+
+    private fun applyCurrentFilter() {
         _locks.value = allLocks.filter { lock ->
-            val matchesStatus = statusFilter == "ALL" ||
-                    lock.status.name == statusFilter
-            val matchesSearch = searchQuery.isEmpty() ||
-                    lock.lockId.contains(searchQuery, ignoreCase = true)
+            val matchesStatus = currentStatusFilter == "ALL" ||
+                    lock.status.name == currentStatusFilter
+            val matchesSearch = currentSearchQuery.isEmpty() ||
+                    lock.lockId.contains(currentSearchQuery, ignoreCase = true) ||
+                    lock.location.contains(currentSearchQuery, ignoreCase = true) ||
+                    (lock.assignedVehicle?.contains(currentSearchQuery, ignoreCase = true) == true)
             matchesStatus && matchesSearch
         }
     }

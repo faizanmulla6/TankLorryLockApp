@@ -9,7 +9,11 @@ class TankLockApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         SessionManager.init(this)
-        // Schedule daily 9 PM summary notification
-        NotificationScheduler.scheduleDailySummary(this)
+        try {
+            // Schedule daily 9 PM summary notification
+            NotificationScheduler.scheduleDailySummary(this)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 }

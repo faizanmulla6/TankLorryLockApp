@@ -30,22 +30,35 @@ class DashboardFragment : Fragment() {
     }
 
     private fun setupRoleBasedUI() {
-        // Only Admin can see Manage Users and Bulk Upload
+        // Only Admin can see Admin section, Manage Users, and Bulk Upload
         val isAdmin = com.tanklockapp.utils.SessionManager.isAdmin
+        binding.tvAdminSection.visibility = if (isAdmin) View.VISIBLE else View.GONE
         binding.cardManageUsers.visibility = if (isAdmin) View.VISIBLE else View.GONE
         binding.cardBulkUpload.visibility = if (isAdmin) View.VISIBLE else View.GONE
     }
 
     private fun setupObservers() {
         viewModel.summary.observe(viewLifecycleOwner) { s ->
+            binding.tvHealthyCount.text = s.totalHealthy.toString()
+            binding.tvIssuedCount.text = s.totalIssued.toString()
+            binding.tvFaultyCount.text = s.totalFaulty.toString()
             binding.tvRepairCount.text = s.totalRepair.toString()
             binding.tvTotalCount.text = s.totalLocks.toString()
         }
         viewModel.todayActivity.observe(viewLifecycleOwner) { count ->
             binding.tvTodayActivity.text = "$count transactions"
         }
-        viewModel.isLoading.observe(viewLifecycleOwner) {
-            binding.progressBar.visibility = if (it) View.VISIBLE else View.GONE
+        viewModel.isLoading.observe(viewLifecycleOwner) { loading ->
+            binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
+            if (!loading) {
+                binding.swipeRefresh.isRefreshing = false
+            }
+        }
+        viewModel.errorMessage.observe(viewLifecycleOwner) { err ->
+            err?.let {
+                android.widget.Toast.makeText(requireContext(), it, android.widget.Toast.LENGTH_SHORT).show()
+                viewModel.clearError()
+            }
         }
     }
 
@@ -86,7 +99,6 @@ class DashboardFragment : Fragment() {
         }
         binding.swipeRefresh.setOnRefreshListener {
             viewModel.loadSummary()
-            binding.swipeRefresh.isRefreshing = false
         }
     }
 

@@ -1,5 +1,6 @@
 package com.tanklockapp.data.repository
 
+import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -278,7 +279,19 @@ class FirestoreRepository {
 
     suspend fun deleteLock(lock: Lock): Result<Unit> {
         return try {
-            locksCol.document(lock.id).delete().await()
+            val batch = db.batch()
+            if (lock.assignedVehicle != null) {
+                val vehicle = getVehicleByNumber(lock.assignedVehicle)
+                if (vehicle != null) {
+                    batch.update(
+                        vehiclesCol.document(vehicle.id),
+                        "assignedLocks",
+                        vehicle.assignedLocks.toMutableList().also { it.remove(lock.lockId) }
+                    )
+                }
+            }
+            batch.delete(locksCol.document(lock.id))
+            batch.commit().await()
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -333,20 +346,37 @@ class FirestoreRepository {
             set(Calendar.SECOND, 0);      set(Calendar.MILLISECOND, 0)
         }.time)
 
-    suspend fun getLogsForDate(date: Date): List<AuditLog> {
+    suspend fun getLogsForDate(date: Date): List<AuditLog> =
+        getLogsForDateRange(date, date)
+
+    suspend fun getLogsForDateRange(startDate: Date, endDate: Date): List<AuditLog> {
+        val (sDate, eDate) = if (startDate.time <= endDate.time) startDate to endDate else endDate to startDate
         val startCal = Calendar.getInstance().apply {
-            time = date
+            time = sDate
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0);      set(Calendar.MILLISECOND, 0)
         }
         val endCal = Calendar.getInstance().apply {
-            time = date
+            time = eDate
             set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59)
             set(Calendar.SECOND, 59);      set(Calendar.MILLISECOND, 999)
         }
         return auditCol
             .whereGreaterThanOrEqualTo("timestamp", Timestamp(startCal.time))
             .whereLessThanOrEqualTo("timestamp", Timestamp(endCal.time))
+            .orderBy("timestamp", Query.Direction.ASCENDING)
+            .get().await()
+            .toObjects(AuditLog::class.java)
+    }
+
+    suspend fun getAllLogsUpToDate(date: Date): List<AuditLog> {
+        val endOfDate = Calendar.getInstance().apply {
+            time = date
+            set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59);      set(Calendar.MILLISECOND, 999)
+        }.time
+        return auditCol
+            .whereLessThanOrEqualTo("timestamp", Timestamp(endOfDate))
             .orderBy("timestamp", Query.Direction.ASCENDING)
             .get().await()
             .toObjects(AuditLog::class.java)
@@ -376,22 +406,16 @@ class FirestoreRepository {
     }
 
     suspend fun getInventorySummaryAtDate(date: Date): InventorySummary {
-        val endOfDate = Calendar.getInstance().apply {
-            time = date
-            set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59)
-            set(Calendar.SECOND, 59);      set(Calendar.MILLISECOND, 999)
-        }.time
-        val tsEnd = Timestamp(endOfDate)
+        val allLogsUpToDate = getAllLogsUpToDate(date)
+        return computeInventorySummaryFromLogs(allLogsUpToDate)
+    }
 
-        val allLogsUpToDate = auditCol
-            .whereLessThanOrEqualTo("timestamp", tsEnd)
-            .orderBy("timestamp", Query.Direction.ASCENDING)
-            .get().await()
-            .toObjects(AuditLog::class.java)
-
+    fun computeInventorySummaryFromLogs(logsUpToDate: List<AuditLog>): InventorySummary {
         val lockStatuses = mutableMapOf<String, String>()
-        allLogsUpToDate.forEach { log ->
-            lockStatuses[log.lockId] = log.newStatus
+        logsUpToDate.forEach { log ->
+            if (log.lockId.isNotEmpty() && log.newStatus.isNotEmpty()) {
+                lockStatuses[log.lockId] = log.newStatus
+            }
         }
 
         var h = 0; var i = 0; var f = 0; var r = 0; var l = 0
@@ -409,6 +433,126 @@ class FirestoreRepository {
             totalHealthy = h, totalIssued = i, totalFaulty = f,
             totalRepair = r, totalLost = l, totalLocks = lockStatuses.size
         )
+    }
+
+    suspend fun getMonthlyStockSummary(year: Int, month: Int): List<DailyStockSummary> {
+        val dateFmt = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault())
+
+        val startCal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, month - 1)
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val daysInMonth = startCal.getActualMaximum(Calendar.DAY_OF_MONTH)
+
+        val endCal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, month - 1)
+            set(Calendar.DAY_OF_MONTH, daysInMonth)
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
+        }
+
+        val allLogsUpToMonthEnd = auditCol
+            .whereLessThanOrEqualTo("timestamp", Timestamp(endCal.time))
+            .orderBy("timestamp", Query.Direction.ASCENDING)
+            .get().await()
+            .toObjects(AuditLog::class.java)
+
+        val startOfFirstDay = startCal.timeInMillis
+        val logsBeforeMonth = allLogsUpToMonthEnd.filter { it.timestamp.toDate().time < startOfFirstDay }
+        val logsInMonth = allLogsUpToMonthEnd.filter { it.timestamp.toDate().time >= startOfFirstDay }
+
+        val lockStatuses = mutableMapOf<String, String>()
+        logsBeforeMonth.forEach { log ->
+            if (log.lockId.isNotEmpty() && log.newStatus.isNotEmpty()) {
+                lockStatuses[log.lockId] = log.newStatus
+            }
+        }
+
+        val monthlySummaries = mutableListOf<DailyStockSummary>()
+        val todayMs = System.currentTimeMillis()
+
+        for (day in 1..daysInMonth) {
+            val dayStartCal = Calendar.getInstance().apply {
+                set(Calendar.YEAR, year)
+                set(Calendar.MONTH, month - 1)
+                set(Calendar.DAY_OF_MONTH, day)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            if (dayStartCal.timeInMillis > todayMs) break
+
+            val dayEndCal = Calendar.getInstance().apply {
+                set(Calendar.YEAR, year)
+                set(Calendar.MONTH, month - 1)
+                set(Calendar.DAY_OF_MONTH, day)
+                set(Calendar.HOUR_OF_DAY, 23)
+                set(Calendar.MINUTE, 59)
+                set(Calendar.SECOND, 59)
+                set(Calendar.MILLISECOND, 999)
+            }
+
+            val dStart = dayStartCal.timeInMillis
+            val dEnd = dayEndCal.timeInMillis
+
+            val dayLogs = logsInMonth.filter {
+                val t = it.timestamp.toDate().time
+                t in dStart..dEnd
+            }
+
+            val openingStock = lockStatuses.values.count { it == LockStatus.HEALTHY.name }
+
+            var overridesNet = 0
+            dayLogs.forEach { log ->
+                if (log.lockId.isNotEmpty() && log.newStatus.isNotEmpty()) {
+                    val prevStatus = lockStatuses[log.lockId]
+                    val nextStatus = log.newStatus
+                    if (log.transactionType == TransactionType.STATUS_OVERRIDE) {
+                        val wasHealthy = prevStatus == LockStatus.HEALTHY.name
+                        val isHealthy = nextStatus == LockStatus.HEALTHY.name
+                        if (!wasHealthy && isHealthy) overridesNet++
+                        else if (wasHealthy && !isHealthy) overridesNet--
+                    }
+                    lockStatuses[log.lockId] = nextStatus
+                }
+            }
+
+            val closingStock = lockStatuses.values.count { it == LockStatus.HEALTHY.name }
+
+            val receipts = dayLogs.count { it.transactionType == TransactionType.NEW_RECEIPT }
+            val issues = dayLogs.count { it.transactionType == TransactionType.ISSUE_TO_VEHICLE }
+            val returnsGood = dayLogs.count { it.transactionType == TransactionType.RETURN_GOOD }
+            val damaged = dayLogs.count { it.transactionType == TransactionType.DAMAGE_RECEIVE }
+            val repair = dayLogs.count { it.transactionType == TransactionType.SEND_TO_REPAIR }
+            val lost = dayLogs.count { it.transactionType == TransactionType.LOCK_LOST }
+
+            monthlySummaries.add(
+                DailyStockSummary(
+                    date = dayStartCal.time,
+                    formattedDate = dateFmt.format(dayStartCal.time),
+                    openingStock = openingStock,
+                    receipts = receipts,
+                    issues = issues,
+                    returnsGood = returnsGood,
+                    damagedReceive = damaged,
+                    sentToRepair = repair,
+                    lost = lost,
+                    overridesNet = overridesNet,
+                    closingStock = closingStock
+                )
+            )
+        }
+
+        return monthlySummaries
     }
 
     // ── USER MANAGEMENT ───────────────────────────────────────────
@@ -435,11 +579,19 @@ class FirestoreRepository {
         createdByEmail: String
     ): Result<User> {
         return try {
-            val authResult = FirebaseAuth.getInstance()
+            // Use a secondary FirebaseApp so creating a user does not sign out the active Admin
+            val primaryApp = FirebaseApp.getInstance()
+            val secondaryApp = FirebaseApp.getApps(primaryApp.applicationContext)
+                .firstOrNull { it.name == "SecondaryAuth" }
+                ?: FirebaseApp.initializeApp(primaryApp.applicationContext, primaryApp.options, "SecondaryAuth")
+
+            val secondaryAuth = FirebaseAuth.getInstance(secondaryApp)
+            val authResult = secondaryAuth
                 .createUserWithEmailAndPassword(email, password)
                 .await()
             val uid = authResult.user?.uid
                 ?: return Result.failure(Exception("Failed to create auth user"))
+            secondaryAuth.signOut()
 
             val user = User(
                 id         = uid,

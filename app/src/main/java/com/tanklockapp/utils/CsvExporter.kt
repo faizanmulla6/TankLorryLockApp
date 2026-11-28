@@ -47,6 +47,101 @@ object CsvExporter {
         return file
     }
 
+    fun exportMonthlySummary(
+        context: Context,
+        monthDate: Date,
+        summaries: List<com.tanklockapp.data.model.DailyStockSummary>
+    ): File {
+        val monthFmt = SimpleDateFormat("yyyy-MM", Locale.getDefault())
+        val dir = File(context.getExternalFilesDir(null), "reports")
+        dir.mkdirs()
+        val file = File(dir, "TankLock_Monthly_Stock_Summary_${monthFmt.format(monthDate)}.csv")
+
+        file.bufferedWriter().use { w ->
+            w.write("\uFEFF")
+            w.write("Date,Opening Stock,Receipt,Lock Issue,Lock Return,Damaged Receive,Lock Sent for Repair,Lock Lost,Overrides (Net Healthy),Closing Stock\r\n")
+
+            summaries.forEach { s ->
+                w.write(
+                    listOf(
+                        s.formattedDate,
+                        s.openingStock,
+                        s.receipts,
+                        s.issues,
+                        s.returnsGood,
+                        s.damagedReceive,
+                        s.sentToRepair,
+                        s.lost,
+                        s.overridesNet,
+                        s.closingStock
+                    ).joinToString(",") + "\r\n"
+                )
+            }
+
+            val totalReceipts = summaries.sumOf { it.receipts }
+            val totalIssues = summaries.sumOf { it.issues }
+            val totalReturns = summaries.sumOf { it.returnsGood }
+            val totalDamaged = summaries.sumOf { it.damagedReceive }
+            val totalRepair = summaries.sumOf { it.sentToRepair }
+            val totalLost = summaries.sumOf { it.lost }
+            val totalOverridesNet = summaries.sumOf { it.overridesNet }
+            val finalClosing = summaries.lastOrNull()?.closingStock ?: 0
+
+            w.write(
+                listOf(
+                    "TOTAL / FINAL",
+                    "-",
+                    totalReceipts,
+                    totalIssues,
+                    totalReturns,
+                    totalDamaged,
+                    totalRepair,
+                    totalLost,
+                    totalOverridesNet,
+                    finalClosing
+                ).joinToString(",") + "\r\n"
+            )
+        }
+        return file
+    }
+
+    fun exportBulkMonthlySummary(
+        context: Context,
+        monthBundles: List<Pair<Date, List<com.tanklockapp.data.model.DailyStockSummary>>>
+    ): File {
+        val monthLabelFmt = SimpleDateFormat("MMM yyyy", Locale.getDefault())
+        val dir = File(context.getExternalFilesDir(null), "reports")
+        dir.mkdirs()
+        val file = File(dir, "TankLock_Bulk_Monthly_Stock_Summary_${fileFmt.format(Date())}.csv")
+
+        file.bufferedWriter().use { w ->
+            w.write("\uFEFF")
+            w.write("Month,Date,Opening Stock,Receipt,Lock Issue,Lock Return,Damaged Receive,Lock Sent for Repair,Lock Lost,Overrides (Net Healthy),Closing Stock\r\n")
+
+            monthBundles.forEach { (monthDate, summaries) ->
+                val monthLabel = monthLabelFmt.format(monthDate)
+                summaries.forEach { s ->
+                    w.write(
+                        listOf(
+                            monthLabel,
+                            s.formattedDate,
+                            s.openingStock,
+                            s.receipts,
+                            s.issues,
+                            s.returnsGood,
+                            s.damagedReceive,
+                            s.sentToRepair,
+                            s.lost,
+                            s.overridesNet,
+                            s.closingStock
+                        ).joinToString(",") + "\r\n"
+                    )
+                }
+            }
+        }
+        return file
+    }
+
     private fun conditionLabel(condition: String): String = when (condition) {
         "GOOD"         -> "Good"
         "FAULTY"       -> "Faulty"

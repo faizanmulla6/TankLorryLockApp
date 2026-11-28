@@ -23,47 +23,69 @@
             android:paddingTop="12dp"
             android:layout_marginBottom="12dp"/>
 
-        <RadioGroup
-            android:id="@+id/rgFilter"
+        <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
+            android:scrollbars="none"
             android:layout_marginBottom="8dp">
 
-            <RadioButton
-                android:id="@+id/rbToday"
-                android:layout_width="0dp"
+            <RadioGroup
+                android:id="@+id/rgFilter"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Today"
-                android:textSize="12sp"
-                android:checked="true"/>
+                android:orientation="horizontal">
 
-            <RadioButton
-                android:id="@+id/rbCustomDate"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1.2"
-                android:text="📅 Date"
-                android:textSize="12sp"/>
+                <RadioButton
+                    android:id="@+id/rbToday"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingEnd="10dp"
+                    android:text="Today"
+                    android:textSize="12sp"
+                    android:checked="true"/>
 
-            <RadioButton
-                android:id="@+id/rbAll"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="All Logs"
-                android:textSize="12sp"/>
+                <RadioButton
+                    android:id="@+id/rbCustomDate"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingEnd="10dp"
+                    android:text="📅 Date"
+                    android:textSize="12sp"/>
 
-            <RadioButton
-                android:id="@+id/rbTL"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="🚛 TL"
-                android:textSize="12sp"/>
+                <RadioButton
+                    android:id="@+id/rbRange"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingEnd="10dp"
+                    android:text="📆 Range"
+                    android:textSize="12sp"/>
 
-        </RadioGroup>
+                <RadioButton
+                    android:id="@+id/rbAll"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingEnd="10dp"
+                    android:text="All Logs"
+                    android:textSize="12sp"/>
+
+                <RadioButton
+                    android:id="@+id/rbMonthly"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingEnd="10dp"
+                    android:text="📆 Month"
+                    android:textSize="12sp"/>
+
+                <RadioButton
+                    android:id="@+id/rbTL"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🚛 TL"
+                    android:textSize="12sp"/>
+
+            </RadioGroup>
+
+        </HorizontalScrollView>
 
         <TextView
             android:id="@+id/tvSelectedDate"

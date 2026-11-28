@@ -21,6 +21,10 @@ class DashboardViewModel : ViewModel() {
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
 
+    private val _errorMessage = MutableLiveData<String?>()
+    val errorMessage: LiveData<String?> = _errorMessage
+    fun clearError() { _errorMessage.value = null }
+
     fun loadSummary() {
         viewModelScope.launch {
             _isLoading.value = true
@@ -28,7 +32,7 @@ class DashboardViewModel : ViewModel() {
                 _summary.value = repo.getInventorySummary()
                 _todayActivity.value = repo.getTodayActivityCount()
             } catch (e: Exception) {
-                // Handle error
+                _errorMessage.value = "Failed to load dashboard: ${e.message}"
             } finally {
                 _isLoading.value = false
             }

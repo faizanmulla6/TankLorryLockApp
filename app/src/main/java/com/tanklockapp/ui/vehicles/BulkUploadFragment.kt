@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.tanklockapp.databinding.FragmentBulkUploadBinding
+import com.tanklockapp.utils.LockIdUtils
 import com.tanklockapp.utils.toast
 
 class BulkUploadFragment : Fragment() {
@@ -64,19 +65,19 @@ class BulkUploadFragment : Fragment() {
                 binding.tvFormatExample2.text = "MH13DQ6683,IB0000012523"
                 binding.tvFormatNote.text     =
                     "• Lock2 column is optional\n" +
-                    "• Existing vehicles will have their locks updated\n" +
-                    "• Locks already in the system are left unchanged"
+                    "• Numeric-only lock IDs (e.g. 05994) auto-prefix with IB00000\n" +
+                    "• Existing vehicles will have their locks updated"
                 binding.tilBulkData.hint      = "Paste vehicle,lock1,lock2 data here…"
             }
 
             UploadMode.LOCKS_RECEIPT -> {
                 binding.tvFormatTitle.text    = "📋  Format — New Lock Receipt (Healthy / Store)"
                 binding.tvFormatLine1.text    = "One lock barcode per line  OR  comma-separated"
-                binding.tvFormatExample1.text = "IB0000005994"
-                binding.tvFormatExample2.text = "IB0000039544,IB0000012523,IB0000019124"
+                binding.tvFormatExample1.text = "IB0000005994  (or just 05994)"
+                binding.tvFormatExample2.text = "IB0000039544,IB0000012523,19124"
                 binding.tvFormatNote.text     =
+                    "• Numeric-only IDs auto-prefix with IB00000\n" +
                     "• Each lock is registered as HEALTHY in Store\n" +
-                    "• Not assigned to any vehicle\n" +
                     "• Locks already in the system are skipped (no duplicates)"
                 binding.tilBulkData.hint      = "Paste lock barcodes here…"
             }
@@ -141,9 +142,9 @@ class BulkUploadFragment : Fragment() {
         raw.split("\n").forEachIndexed { idx, line ->
             if (line.isBlank()) return@forEachIndexed
             val parts   = line.trim().split(",")
-            val vehicle = parts.getOrNull(0)?.trim() ?: ""
-            val lock1   = parts.getOrNull(1)?.trim() ?: ""
-            val lock2   = parts.getOrNull(2)?.trim() ?: ""
+            val vehicle = parts.getOrNull(0)?.trim()?.uppercase() ?: ""
+            val lock1   = LockIdUtils.normalizeDigitsOnlyToken(parts.getOrNull(1) ?: "")
+            val lock2   = LockIdUtils.normalizeDigitsOnlyToken(parts.getOrNull(2) ?: "")
             when {
                 vehicle.isEmpty()  -> errors.add("Row ${idx + 1}: Missing vehicle number")
                 vehicle.length < 4 -> errors.add("Row ${idx + 1}: '$vehicle' looks too short")
@@ -167,7 +168,7 @@ class BulkUploadFragment : Fragment() {
         val tokens = raw.split("\n").flatMap { it.trim().split(",") }
 
         tokens.forEachIndexed { idx, token ->
-            val lockId = token.trim()
+            val lockId = LockIdUtils.normalizeDigitsOnlyToken(token)
             when {
                 lockId.isEmpty()  -> { /* skip blank tokens silently */ }
                 lockId.length < 4 -> errors.add("Entry ${idx + 1}: '$lockId' looks too short")
