@@ -58,6 +58,12 @@ object SessionManager {
     val isAdmin: Boolean
         get() = currentRole == UserRole.ADMIN
 
+    val isViewer: Boolean
+        get() = currentRole == UserRole.VIEWER
+
+    val canWrite: Boolean
+        get() = currentRole == UserRole.ADMIN || currentRole == UserRole.OPERATOR
+
     fun logout() {
         try {
             FirebaseAuth.getInstance().signOut()

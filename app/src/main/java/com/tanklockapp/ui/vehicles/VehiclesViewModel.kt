@@ -58,7 +58,8 @@ class VehiclesViewModel : ViewModel() {
     private fun applyFilters() {
         _vehicles.value = allVehiclesList.filter { vehicle ->
             val matchesSearch = searchQuery.isEmpty() ||
-                vehicle.vehicleNumber.contains(searchQuery, ignoreCase = true)
+                vehicle.vehicleNumber.contains(searchQuery, ignoreCase = true) ||
+                vehicle.assignedLocks.any { it.contains(searchQuery, ignoreCase = true) }
             val matchesLock = lockFilter == null || vehicle.lockCount == lockFilter
             matchesSearch && matchesLock
         }

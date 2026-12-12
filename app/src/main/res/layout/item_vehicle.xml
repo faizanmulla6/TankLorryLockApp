@@ -46,6 +46,15 @@
                 android:textSize="13sp"
                 android:layout_marginTop="2dp"/>
 
+            <TextView
+                android:id="@+id/tvAssignedLocks"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="No locks assigned"
+                android:textSize="12sp"
+                android:textColor="@color/textSecondary"
+                android:layout_marginTop="2dp"/>
+
             <ProgressBar
                 android:id="@+id/lockProgress"
                 style="@style/Widget.AppCompat.ProgressBar.Horizontal"

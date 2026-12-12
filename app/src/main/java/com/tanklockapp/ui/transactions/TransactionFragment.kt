@@ -39,11 +39,18 @@ class TransactionFragment : Fragment() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val barcode = result.data
-                ?.getStringExtra(BarcodeScanActivity.RESULT_BARCODE)
-                ?: return@registerForActivityResult
-            val normalized = LockIdUtils.normalizeManual(barcode, usePrefix = false)
-            handleScannedBarcode(normalized)
+            val multi = result.data?.getStringArrayListExtra(BarcodeScanActivity.RESULT_BARCODES)
+            if (!multi.isNullOrEmpty()) {
+                multi.forEach { code ->
+                    handleScannedBarcode(LockIdUtils.normalizeManual(code, usePrefix = false))
+                }
+            } else {
+                val barcode = result.data
+                    ?.getStringExtra(BarcodeScanActivity.RESULT_BARCODE)
+                    ?: return@registerForActivityResult
+                val normalized = LockIdUtils.normalizeManual(barcode, usePrefix = false)
+                handleScannedBarcode(normalized)
+            }
         }
     }
 
@@ -118,7 +125,10 @@ class TransactionFragment : Fragment() {
         }
 
         binding.btnScan.setOnClickListener {
-            barcodeLauncher.launch(Intent(requireContext(), BarcodeScanActivity::class.java))
+            val intent = Intent(requireContext(), BarcodeScanActivity::class.java).apply {
+                putExtra(BarcodeScanActivity.EXTRA_ALLOW_BATCH, true)
+            }
+            barcodeLauncher.launch(intent)
         }
 
         binding.btnManualEntry.setOnClickListener {

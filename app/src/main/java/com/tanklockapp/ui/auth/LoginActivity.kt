@@ -3,6 +3,7 @@ package com.tanklockapp.ui.auth
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import androidx.appcompat.app.AppCompatActivity
 import com.tanklockapp.databinding.ActivityLoginBinding
 import com.tanklockapp.ui.dashboard.MainActivity
@@ -22,6 +23,17 @@ class LoginActivity : AppCompatActivity() {
         if (SessionManager.isLoggedIn) {
             navigateToDashboard()
             return
+        }
+
+        binding.etPassword.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                val username = binding.etUsername.text.toString().trim()
+                val password = binding.etPassword.text.toString().trim()
+                performLogin(username, password)
+                true
+            } else {
+                false
+            }
         }
 
         binding.btnLogin.setOnClickListener {
@@ -44,6 +56,7 @@ class LoginActivity : AppCompatActivity() {
         if (username == "admin" && password == "admin") {
             SessionManager.isLoggedIn = true
             SessionManager.currentUserId = "admin"
+            SessionManager.currentUserName = "Admin"
             SessionManager.currentRole = com.tanklockapp.data.model.UserRole.ADMIN
             navigateToDashboard()
             return
@@ -62,7 +75,8 @@ class LoginActivity : AppCompatActivity() {
                             .addOnSuccessListener { doc ->
                                 val roleName = doc.getString("role") ?: "OPERATOR"
                                 SessionManager.isLoggedIn = true
-                                SessionManager.currentUserName = doc.getString("name") ?: "Operator"
+                                SessionManager.currentUserId = uid
+                                SessionManager.currentUserName = doc.getString("name") ?: username
                                 SessionManager.currentRole = try {
                                     com.tanklockapp.data.model.UserRole.valueOf(roleName)
                                 } catch (e: Exception) {

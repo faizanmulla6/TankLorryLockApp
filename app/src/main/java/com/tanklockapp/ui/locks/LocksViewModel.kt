@@ -4,6 +4,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tanklockapp.data.model.AuditLog
 import com.tanklockapp.data.model.Lock
 import com.tanklockapp.data.model.LockStatus
 import com.tanklockapp.data.repository.FirestoreRepository
@@ -19,6 +20,10 @@ class LocksViewModel : ViewModel() {
 
     private val _locks = MutableLiveData<List<Lock>>()
     val locks: LiveData<List<Lock>> = _locks
+
+    private val _lockHistory = MutableLiveData<Pair<Lock, List<AuditLog>>?>()
+    val lockHistory: LiveData<Pair<Lock, List<AuditLog>>?> = _lockHistory
+    fun clearLockHistory() { _lockHistory.value = null }
 
     private val _isLoading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> = _isLoading
@@ -63,11 +68,35 @@ class LocksViewModel : ViewModel() {
     /** Backward-compatible search-only call */
     fun search(query: String) = filter("ALL", query)
 
-    fun overrideStatus(lockId: String, newStatus: LockStatus, newLocation: String) {
+    fun loadLockHistory(lock: Lock) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                val logs = repo.getLogsForLock(lock.lockId)
+                _lockHistory.value = lock to logs
+            } catch (e: Exception) {
+                _message.value = "Error loading history: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun overrideStatus(
+        lockId: String,
+        newStatus: LockStatus,
+        newLocation: String,
+        notes: String = "Manual status override"
+    ) {
         viewModelScope.launch {
             _isLoading.value = true
             val r = repo.overrideLockStatus(
-                lockId, newStatus, newLocation, SessionManager.currentUserId, SessionManager.currentUserName
+                lockId = lockId,
+                newStatus = newStatus,
+                newLocation = newLocation,
+                userId = SessionManager.currentUserId,
+                userName = SessionManager.currentUserName,
+                notes = notes
             )
             _message.value = if (r.isSuccess)
                 "✅ Status updated to ${newStatus.displayName}"

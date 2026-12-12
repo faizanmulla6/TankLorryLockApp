@@ -127,6 +127,10 @@ class FirestoreRepository {
         val lock = getLockByBarcode(lockId)
             ?: return Result.failure(Exception("Lock '$lockId' not found."))
 
+        if (lock.status == LockStatus.HEALTHY && condition == LockCondition.GOOD.name) {
+            return Result.failure(Exception("Lock '$lockId' is already Healthy in Store."))
+        }
+
         val newStatus: LockStatus
         val transType: TransactionType
 
@@ -387,6 +391,12 @@ class FirestoreRepository {
             .get().await()
             .toObjects(AuditLog::class.java)
 
+    suspend fun getLogsForLock(lockId: String): List<AuditLog> =
+        auditCol.whereEqualTo("lockId", lockId)
+            .get().await()
+            .toObjects(AuditLog::class.java)
+            .sortedByDescending { it.timestamp.toDate().time }
+
     // ── SUMMARY ───────────────────────────────────────────────────
 
     suspend fun getTodayActivityCount(): Int {
@@ -443,7 +453,7 @@ class FirestoreRepository {
             set(Calendar.MONTH, month - 1)
             set(Calendar.DAY_OF_MONTH, 1)
             set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUT,,,,,,,,,,,,,E, 0)
+            set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }

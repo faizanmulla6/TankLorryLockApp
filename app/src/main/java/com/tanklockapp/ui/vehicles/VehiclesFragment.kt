@@ -54,6 +54,8 @@ class VehiclesFragment : Fragment() {
         setupChips()
         setupObservers()
 
+        binding.fabAdd.visibility =
+            if (com.tanklockapp.utils.SessionManager.canWrite) View.VISIBLE else View.GONE
         binding.fabAdd.setOnClickListener { showAddDialog() }
 
         // ── Export all TL with locks to CSV ──────────────────────
@@ -63,7 +65,6 @@ class VehiclesFragment : Fragment() {
             binding.etSearch.text?.clear()
             binding.chipAll.isChecked = true
             viewModel.loadVehicles()
-            binding.swipeRefresh.isRefreshing = false
         }
 
         viewModel.loadVehicles()
@@ -127,8 +128,9 @@ class VehiclesFragment : Fragment() {
             binding.chipOneLock.text  = "1 Lock (${counts.oneLock})"
             binding.chipTwoLocks.text = "2 Locks (${counts.twoLocks})"
         }
-        viewModel.isLoading.observe(viewLifecycleOwner) {
-            binding.progressBar.visibility = if (it) View.VISIBLE else View.GONE
+        viewModel.isLoading.observe(viewLifecycleOwner) { loading ->
+            binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
+            if (!loading) binding.swipeRefresh.isRefreshing = false
         }
         viewModel.message.observe(viewLifecycleOwner) { msg ->
             msg?.let { requireContext().toast(it); viewModel.clearMessage() }

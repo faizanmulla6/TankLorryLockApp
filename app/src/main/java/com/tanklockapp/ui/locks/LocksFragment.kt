@@ -12,14 +12,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.tanklockapp.R
+import com.tanklockapp.data.model.AuditLog
 import com.tanklockapp.data.model.Lock
 import com.tanklockapp.data.model.LockStatus
 import com.tanklockapp.databinding.FragmentLocksBinding
 import com.tanklockapp.ui.transactions.BarcodeScanActivity
+import com.tanklockapp.utils.SessionManager
 import com.tanklockapp.utils.toast
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 class LocksFragment : Fragment() {
 
@@ -27,6 +30,7 @@ class LocksFragment : Fragment() {
     private val binding get() = _binding!!
     private val viewModel: LocksViewModel by viewModels()
     private lateinit var adapter: LockAdapter
+    private val historyDateFmt = SimpleDateFormat("dd/MM/yy HH:mm", Locale.getDefault())
 
     private val barcodeLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -34,7 +38,6 @@ class LocksFragment : Fragment() {
         if (result.resultCode == Activity.RESULT_OK) {
             val barcode = result.data?.getStringExtra(BarcodeScanActivity.RESULT_BARCODE)
                 ?: return@registerForActivityResult
-            // Switch to All chip so result is always visible, then search
             binding.chipAll.isChecked = true
             binding.etSearch.setText(barcode)
         }
@@ -52,10 +55,21 @@ class LocksFragment : Fragment() {
 
         adapter = LockAdapter(
             onOverrideClick = { lock -> showOverrideDialog(lock) },
-            onDeleteClick   = { lock -> showDeleteConfirm(lock) }
+            onDeleteClick   = { lock -> showDeleteConfirm(lock) },
+            onLockClick     = { lock -> viewModel.loadLockHistory(lock) }
         )
         binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerView.adapter = adapter
+
+        // Pre-select status chip if navigated from Dashboard status card
+        when (arguments?.getString("statusFilter")) {
+            "HEALTHY" -> binding.chipHealthy.isChecked = true
+            "ISSUED"  -> binding.chipIssued.isChecked = true
+            "FAULTY"  -> binding.chipFaulty.isChecked = true
+            "REPAIR"  -> binding.chipRepair.isChecked = true
+            "LOST"    -> binding.chipLost.isChecked = true
+            else      -> binding.chipAll.isChecked = true
+        }
 
         setupChips()
         setupSearch()
@@ -67,9 +81,9 @@ class LocksFragment : Fragment() {
 
         binding.swipeRefresh.setOnRefreshListener {
             viewModel.loadLocks()
-            binding.swipeRefresh.isRefreshing = false
         }
 
+        applyFilter()
         viewModel.loadLocks()
     }
 
@@ -110,19 +124,65 @@ class LocksFragment : Fragment() {
             binding.tvCount.text = "${locks.size} locks"
             binding.tvEmpty.visibility = if (locks.isEmpty()) View.VISIBLE else View.GONE
         }
-        viewModel.isLoading.observe(viewLifecycleOwner) {
-            binding.progressBar.visibility = if (it) View.VISIBLE else View.GONE
+        viewModel.isLoading.observe(viewLifecycleOwner) { loading ->
+            binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
+            if (!loading) binding.swipeRefresh.isRefreshing = false
+        }
+        viewModel.lockHistory.observe(viewLifecycleOwner) { pair ->
+            pair?.let { (lock, logs) ->
+                showLockHistoryDialog(lock, logs)
+                viewModel.clearLockHistory()
+            }
         }
         viewModel.message.observe(viewLifecycleOwner) { msg ->
             msg?.let { requireContext().toast(it); viewModel.clearMessage() }
         }
     }
 
+    private fun showLockHistoryDialog(lock: Lock, logs: List<AuditLog>) {
+        val body = if (logs.isEmpty()) {
+            "Current Status: ${lock.status.displayName}\nLocation: ${lock.location}\n\nNo audit history recorded yet."
+        } else {
+            buildString {
+                appendLine("Current: ${lock.status.displayName}  •  📍 ${lock.location}")
+                appendLine("─────────────────────────")
+                logs.take(15).forEach { log ->
+                    val stamp = historyDateFmt.format(log.timestamp.toDate())
+                    val target = log.vehicleNumber ?: log.newLocation.ifEmpty { "-" }
+                    appendLine("• $stamp | ${log.transactionType.displayName}")
+                    appendLine("  ${log.previousStatus.ifEmpty { "-" }} → ${log.newStatus} ($target) by ${log.userName}")
+                    if (log.remark.isNotBlank()) appendLine("  Remark: ${log.remark}")
+                }
+                if (logs.size > 15) appendLine("\n… and ${logs.size - 15} older event(s)")
+            }.trim()
+        }
+
+        val builder = MaterialAlertDialogBuilder(requireContext())
+            .setTitle("🔒 ${lock.lockId}")
+            .setMessage(body)
+            .setNegativeButton("Close", null)
+
+        if (lock.status == LockStatus.REPAIR && SessionManager.canWrite) {
+            builder.setPositiveButton("Return from Repair (Healthy)") { _, _ ->
+                viewModel.overrideStatus(
+                    lockId = lock.lockId,
+                    newStatus = LockStatus.HEALTHY,
+                    newLocation = "Store",
+                    notes = "Returned from vendor repair"
+                )
+            }
+        }
+        builder.show()
+    }
+
     private fun showOverrideDialog(lock: Lock) {
-        // All statuses including LOST
         val allStatuses  = LockStatus.values()
         val statusLabels = allStatuses.map { it.displayName }.toTypedArray()
-        var selectedIdx  = allStatuses.indexOfFirst { it == lock.status }.coerceAtLeast(0)
+        var selectedIdx  = if (lock.status == LockStatus.REPAIR) {
+            allStatuses.indexOf(LockStatus.HEALTHY)
+        } else {
+            allStatuses.indexOfFirst { it == lock.status }.coerceAtLeast(0)
+        }
 
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("Override Status: ${lock.lockId}")
@@ -137,18 +197,22 @@ class LocksFragment : Fragment() {
                     LockStatus.LOST                       -> "Unknown"
                     LockStatus.ISSUED                     -> lock.location
                 }
+                val note = if (lock.status == LockStatus.REPAIR && newStatus == LockStatus.HEALTHY) {
+                    "Returned from vendor repair"
+                } else {
+                    "Manual status override"
+                }
                 if (newStatus == LockStatus.LOST) {
-                    // Extra confirm for LOST
                     MaterialAlertDialogBuilder(requireContext())
                         .setTitle("⚠️ Mark as Lost?")
                         .setMessage("Marking '${lock.lockId}' as LOST will remove it from any vehicle assignment. Proceed?")
                         .setPositiveButton("Yes, Mark Lost") { _, _ ->
-                            viewModel.overrideStatus(lock.lockId, newStatus, newLocation)
+                            viewModel.overrideStatus(lock.lockId, newStatus, newLocation, note)
                         }
                         .setNegativeButton("Cancel", null)
                         .show()
                 } else {
-                    viewModel.overrideStatus(lock.lockId, newStatus, newLocation)
+                    viewModel.overrideStatus(lock.lockId, newStatus, newLocation, note)
                 }
             }
             .setNegativeButton("Cancel", null)

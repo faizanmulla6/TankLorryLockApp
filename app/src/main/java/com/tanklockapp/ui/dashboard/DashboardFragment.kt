@@ -1,14 +1,20 @@
 package com.tanklockapp.ui.dashboard
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.tanklockapp.R
 import com.tanklockapp.databinding.FragmentDashboardBinding
+import com.tanklockapp.ui.auth.LoginActivity
+import com.tanklockapp.utils.SessionManager
 
 class DashboardFragment : Fragment() {
 
@@ -30,8 +36,22 @@ class DashboardFragment : Fragment() {
     }
 
     private fun setupRoleBasedUI() {
-        // Only Admin can see Admin section, Manage Users, and Bulk Upload
-        val isAdmin = com.tanklockapp.utils.SessionManager.isAdmin
+        val isAdmin = SessionManager.isAdmin
+        val canWrite = SessionManager.canWrite
+
+        binding.tvUserRoleBadge.text =
+            "👤 ${SessionManager.currentUserName}  •  ${SessionManager.currentRole.displayName}"
+
+        // Quick Actions (Operator + Admin only)
+        val writeVisibility = if (canWrite) View.VISIBLE else View.GONE
+        binding.cardNewReceipt.visibility = writeVisibility
+        binding.cardIssue.visibility = writeVisibility
+        binding.cardReturn.visibility = writeVisibility
+        binding.cardRepair.visibility = writeVisibility
+        binding.cardSendEmail.visibility = writeVisibility
+        binding.tvViewerNotice.visibility = if (canWrite) View.GONE else View.VISIBLE
+
+        // Admin-only section
         binding.tvAdminSection.visibility = if (isAdmin) View.VISIBLE else View.GONE
         binding.cardManageUsers.visibility = if (isAdmin) View.VISIBLE else View.GONE
         binding.cardBulkUpload.visibility = if (isAdmin) View.VISIBLE else View.GONE
@@ -43,7 +63,14 @@ class DashboardFragment : Fragment() {
             binding.tvIssuedCount.text = s.totalIssued.toString()
             binding.tvFaultyCount.text = s.totalFaulty.toString()
             binding.tvRepairCount.text = s.totalRepair.toString()
-            binding.tvTotalCount.text = s.totalLocks.toString()
+            binding.tvTotalCount.text = "Total Locks: ${s.totalLocks}  •  Lost: ${s.totalLost}"
+
+            val lowStock = s.totalIssued > 0 && s.totalHealthy < (s.totalIssued * 0.05)
+            binding.cardLowStockAlert.visibility = if (lowStock) View.VISIBLE else View.GONE
+            if (lowStock) {
+                binding.tvLowStockMsg.text =
+                    "⚠️ Low Healthy Stock: only ${s.totalHealthy} spare locks (< 5% of ${s.totalIssued} issued). Tap to email vendor."
+            }
         }
         viewModel.todayActivity.observe(viewLifecycleOwner) { count ->
             binding.tvTodayActivity.text = "$count transactions"
@@ -56,13 +83,21 @@ class DashboardFragment : Fragment() {
         }
         viewModel.errorMessage.observe(viewLifecycleOwner) { err ->
             err?.let {
-                android.widget.Toast.makeText(requireContext(), it, android.widget.Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), it, Toast.LENGTH_SHORT).show()
                 viewModel.clearError()
             }
         }
     }
 
     private fun setupClickListeners() {
+        // Status card shortcuts → Locks tab pre-filtered
+        binding.cardHealthy.setOnClickListener { openLocksWithFilter("HEALTHY") }
+        binding.cardIssuedCard.setOnClickListener { openLocksWithFilter("ISSUED") }
+        binding.cardFaulty.setOnClickListener { openLocksWithFilter("FAULTY") }
+        binding.cardRepairCard.setOnClickListener { openLocksWithFilter("REPAIR") }
+
+        binding.cardLowStockAlert.setOnClickListener { sendEmailToVendor() }
+
         binding.cardNewReceipt.setOnClickListener {
             findNavController().navigate(R.id.action_dashboard_to_transaction, Bundle().apply {
                 putString("transactionType", "NEW_RECEIPT")
@@ -93,13 +128,27 @@ class DashboardFragment : Fragment() {
             sendEmailToVendor()
         }
         binding.btnLogout.setOnClickListener {
-            com.tanklockapp.utils.SessionManager.logout()
-            requireActivity().finish()
-            startActivity(android.content.Intent(requireContext(), com.tanklockapp.ui.auth.LoginActivity::class.java))
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Logout")
+                .setMessage("Are you sure you want to logout?")
+                .setPositiveButton("Logout") { _, _ ->
+                    SessionManager.logout()
+                    requireActivity().finish()
+                    startActivity(Intent(requireContext(), LoginActivity::class.java))
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
         }
         binding.swipeRefresh.setOnRefreshListener {
             viewModel.loadSummary()
         }
+    }
+
+    private fun openLocksWithFilter(status: String) {
+        findNavController().navigate(
+            R.id.locksFragment,
+            Bundle().apply { putString("statusFilter", status) }
+        )
     }
 
     private fun sendEmailToVendor() {
@@ -116,15 +165,15 @@ class DashboardFragment : Fragment() {
             BPCL Pakni Depot
         """.trimIndent()
 
-        val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
-            data = android.net.Uri.parse("mailto:")
-            putExtra(android.content.Intent.EXTRA_SUBJECT, "Urgent: Stock Request for Healthy Spare Locks")
-            putExtra(android.content.Intent.EXTRA_TEXT, emailBody)
+        val intent = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("mailto:")
+            putExtra(Intent.EXTRA_SUBJECT, "Urgent: Stock Request for Healthy Spare Locks")
+            putExtra(Intent.EXTRA_TEXT, emailBody)
         }
         try {
-            startActivity(android.content.Intent.createChooser(intent, "Send Email..."))
-        } catch (e: Exception) {
-            // Handle error
+            startActivity(Intent.createChooser(intent, "Send Email..."))
+        } catch (_: Exception) {
+            Toast.makeText(requireContext(), "No email app found", Toast.LENGTH_SHORT).show()
         }
     }
 
